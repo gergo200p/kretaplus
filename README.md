@@ -39,7 +39,7 @@ Status legend: ✅ built · ⚠️ built with a limitation (explained) · ⏭️
 | 4 | Auto revision plan before each test | ✅ | `RevisionPlanner`: spreads topic review, practice and a dry run over the days left, with check-offs |
 | 4 | Photos/notes attached to a test | ✅ | PhotosPicker; files kept in the App Group container, notes in `LocalState` |
 | 5 | Homework inbox, local done-checks | ✅ | Shared with the interactive widget through the App Group |
-| 5 | Export to Apple Reminders | ✅ | EventKit, "Kréta+ házi" list |
+| 5 | Export to Apple Reminders | ✅ | EventKit, into your default Reminders list, due at 18:00 the evening before |
 | 5 | Absences overview | ✅ | Per subject, justified vs. unjustified, lates |
 | 5 | Teacher messages inbox | ✅ | eUgyintézés postaláda list + detail (HTML → text) |
 | 6 | Home, lock screen and StandBy widgets | ✅ | `TodayWidget` (small/medium/large + accessory inline/circular/rectangular; StandBy uses systemSmall), `NextTestWidget` |
@@ -54,7 +54,7 @@ Status legend: ✅ built · ⚠️ built with a limitation (explained) · ⏭️
 | 10 | Offline cache, instant open | ✅ | The snapshot is cached per account in the App Group; the UI renders it before the network sync |
 | 10 | Optional Face ID lock | ✅ | `BiometricLock` (LocalAuthentication, passcode fallback) |
 | 10 | Multiple accounts | ✅ | Account switcher in Több; each account has its own Keychain item and cache |
-| 10 | Calendar export | ✅ | Tests (+ optional 4-week timetable) to a "Kréta+" calendar; write-only access |
+| 10 | Calendar export | ✅ | Upcoming tests (with an evening-before alert) and optionally the next 2 weeks of lessons, into your default calendar; write-only access |
 | 10 | Grade reveal (blurred until tapped/scratched) | ✅ | `ScratchReveal` on new grades (toggle in Több) |
 | 10 | Countdowns to breaks and end of year | ✅ | `CountdownStrip` on Today (`BreakCountdown` uses the KRÉTA school calendar when present) |
 | 10 | iPad sidebar layout | ✅ | `TabView` with `.sidebarAdaptable` |

@@ -107,5 +107,6 @@ struct MainTabs: View {
             Tab("Több", systemImage: "ellipsis", value: AppTab.more) { MoreView() }
         }
         .tabViewStyle(.sidebarAdaptable)
+        .tabBarMinimizeBehavior(.onScrollDown)
     }
 }

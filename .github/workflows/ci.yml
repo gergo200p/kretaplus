@@ -56,10 +56,10 @@ jobs:
       - name: KretaKit tests (macOS)
         working-directory: KretaKit
         run: swift test 2>&1 | tee ../kretakit-macos.log
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen (prebuilt release)
+        run: curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo /tmp/xcodegen.zip -d /tmp/xg && /tmp/xg/xcodegen/bin/xcodegen --version
       - name: Generate project
-        run: xcodegen generate
+        run: /tmp/xg/xcodegen/bin/xcodegen generate
       - name: Build app + widget (iphoneos, unsigned)
         run: |
           set -o pipefail
@@ -120,7 +120,7 @@ jobs:
         continue-on-error: true
         run: xcodebuild -downloadComponent MetalToolchain || true
       - name: Generate project
-        run: brew install xcodegen && xcodegen generate
+        run: curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo /tmp/xcodegen.zip -d /tmp/xg && /tmp/xg/xcodegen/bin/xcodegen --version && /tmp/xg/xcodegen/bin/xcodegen generate
       - name: Pick simulator
         id: sim
         run: |

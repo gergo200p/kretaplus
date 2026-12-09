@@ -169,11 +169,13 @@ struct SlideMesh: View {
         let lighter = bg.mix(with: .white, by: 0.06)
         let darker = bg.mix(with: .black, by: 0.08)
         let acc = bg.mix(with: palette.accent, by: 0.18)
-        return MeshGradient(width: 3, height: 3, points: [
-            [0, 0], [0.5 + w(0), 0], [1, 0],
-            [0, 0.5 + w(1)], [0.5 + w(2), 0.5 + w(3)], [1, 0.5 + w(4)],
-            [0, 1], [0.5 + w(5), 1], [1, 1],
-        ], colors: [darker, bg, lighter, bg, acc, bg, lighter, bg, darker])
+        let mid: Float = 0.5
+        var pts: [SIMD2<Float>] = []
+        pts.append(SIMD2<Float>(0, 0)); pts.append(SIMD2<Float>(mid + w(0), 0)); pts.append(SIMD2<Float>(1, 0))
+        pts.append(SIMD2<Float>(0, mid + w(1))); pts.append(SIMD2<Float>(mid + w(2), mid + w(3))); pts.append(SIMD2<Float>(1, mid + w(4)))
+        pts.append(SIMD2<Float>(0, 1)); pts.append(SIMD2<Float>(mid + w(5), 1)); pts.append(SIMD2<Float>(1, 1))
+        let cols: [Color] = [darker, bg, lighter, bg, acc, bg, lighter, bg, darker]
+        return MeshGradient(width: 3, height: 3, points: pts, colors: cols)
         .ignoresSafeArea()
     }
 }

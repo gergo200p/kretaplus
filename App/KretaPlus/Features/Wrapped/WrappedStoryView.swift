@@ -68,11 +68,13 @@ struct WrappedStoryView: View {
                 Button { Task { await share(all: slides[index].kind == .summary) } } label: {
                     Image(systemName: exporting ? "hourglass" : "square.and.arrow.up").font(.body.weight(.bold)).foregroundStyle(p.fg)
                         .frame(width: 40, height: 40)
+                        .glassEffect(.clear.interactive(), in: .circle)
                 }
                 .accessibilityLabel("Megosztás")
                 .accessibilityIdentifier("wrappedShare")
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.body.weight(.bold)).foregroundStyle(p.fg).frame(width: 40, height: 40)
+                        .glassEffect(.clear.interactive(), in: .circle)
                 }
                 .accessibilityLabel("Bezárás")
                 .accessibilityIdentifier("wrappedClose")
