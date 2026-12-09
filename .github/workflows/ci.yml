@@ -9,6 +9,9 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+permissions:
+  contents: read
+
 jobs:
   kretakit-linux:
     name: KretaKit tests (Linux, fast)
@@ -20,6 +23,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Swift version
         run: swift --version
+      - name: Fonts have Hungarian glyphs
+        run: pip install --quiet fonttools && python3 scripts/fonts/verify_glyphs.py App/KretaPlus/Resources/Fonts/*.ttf
       - name: Test
         working-directory: KretaKit
         run: swift test 2>&1 | tee ../kretakit-linux.log
@@ -28,3 +33,148 @@ jobs:
         run: |
           echo '### KretaKit (Linux)' >> $GITHUB_STEP_SUMMARY
           grep -E "Executed|error:|failed" kretakit-linux.log | tail -40 | sed 's/^/    /' >> $GITHUB_STEP_SUMMARY || true
+
+  ios:
+    name: KretaKit tests + unsigned IPA (macOS, Xcode 26)
+    runs-on: macos-26
+    needs: kretakit-linux
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          echo "Using $XC"
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+      - name: Metal toolchain
+        continue-on-error: true
+        run: xcodebuild -downloadComponent MetalToolchain || true
+      - name: KretaKit tests (macOS)
+        working-directory: KretaKit
+        run: swift test 2>&1 | tee ../kretakit-macos.log
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Build app + widget (iphoneos, unsigned)
+        run: |
+          set -o pipefail
+          xcodebuild -project KretaPlus.xcodeproj -scheme KretaPlus -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*deprecated|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: Show errors
+        if: failure()
+        run: grep -E "error:" build.log | sort -u | head -120 || true
+      - name: Package KretaPlus.ipa
+        run: |
+          APP=build/Build/Products/Release-iphoneos/KretaPlus.app
+          test -d "$APP/PlugIns/KretaPlusWidgets.appex" && echo "Widget extension embedded"
+          rm -rf Payload && mkdir Payload && cp -R "$APP" Payload/
+          zip -qry KretaPlus.ipa Payload
+          ls -lh KretaPlus.ipa
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KretaPlus.ipa
+          path: KretaPlus.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-logs
+          path: |
+            build.log
+            kretakit-macos.log
+          if-no-files-found: ignore
+      - name: Summary
+        if: always()
+        run: |
+          echo '### KretaKit (macOS)' >> $GITHUB_STEP_SUMMARY
+          grep -E "Executed|error:|failed" kretakit-macos.log | tail -20 | sed 's/^/    /' >> $GITHUB_STEP_SUMMARY || true
+          echo '### iOS build' >> $GITHUB_STEP_SUMMARY
+          (grep -E "BUILD (SUCCEEDED|FAILED)" build.log || echo "no build log") | sed 's/^/    /' >> $GITHUB_STEP_SUMMARY
+          [ -f KretaPlus.ipa ] && echo "Artifact: **KretaPlus.ipa** ($(du -h KretaPlus.ipa | cut -f1))" >> $GITHUB_STEP_SUMMARY || true
+
+  screenshots:
+    name: Visual QA screenshots (demo mode, simulator)
+    runs-on: macos-26
+    needs: ios
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select newest Xcode 26
+        run: |
+          XC=$(ls -d /Applications/Xcode_26*.app | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+      - name: Metal toolchain
+        continue-on-error: true
+        run: xcodebuild -downloadComponent MetalToolchain || true
+      - name: Generate project
+        run: brew install xcodegen && xcodegen generate
+      - name: Pick simulator
+        id: sim
+        run: |
+          xcrun simctl list devices available
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys,re
+          d=json.load(sys.stdin)["devices"]
+          best=None
+          for rt,devs in d.items():
+              m=re.search(r"iOS-(\d+)-(\d+)",rt)
+              if not m: continue
+              v=(int(m.group(1)),int(m.group(2)))
+              for x in devs:
+                  n=x["name"]
+                  if n.startswith("iPhone") and "Pro" in n and "Max" not in n:
+                      k=(v, n)
+                      if best is None or k>best[0]: best=(k,x["udid"])
+          print(best[1] if best else "")')
+          echo "udid=$UDID" >> $GITHUB_OUTPUT
+          echo "Simulator $UDID"
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl ui "$UDID" appearance dark || true
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+      - name: Run screenshot UI tests
+        env:
+          TEST_RUNNER_SCREENSHOT_DIR: ${{ github.workspace }}/screenshots-out
+        run: |
+          set -o pipefail
+          mkdir -p screenshots-out
+          xcodebuild test -project KretaPlus.xcodeproj -scheme KretaPlus \
+            -destination "id=${{ steps.sim.outputs.udid }}" -derivedDataPath build \
+            -resultBundlePath ui.xcresult CODE_SIGNING_ALLOWED=NO \
+            2>&1 | tee uitest.log | grep -E "error:|Test Case|passed|failed|TEST (SUCCEEDED|FAILED)" || true
+          ls screenshots-out | head -80
+          test "$(ls screenshots-out | wc -l)" -gt 10
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots-out
+          if-no-files-found: ignore
+      - name: Push to screenshots branch
+        run: |
+          cd screenshots-out
+          {
+            echo "# Kréta+ visual QA screenshots"
+            echo
+            echo "Build: ${{ github.sha }} · run ${{ github.run_id }} · $(date -u +%Y-%m-%dT%H:%MZ)"
+            echo
+            for f in *.png; do echo "### $f"; echo "![]($f)"; echo; done
+          } > README.md
+          git init -q -b screenshots
+          git config user.name "kretaplus-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "Screenshots for ${{ github.sha }} (run ${{ github.run_id }})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots:screenshots

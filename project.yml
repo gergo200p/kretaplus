@@ -1,0 +1,144 @@
+name: KretaPlus
+options:
+  bundleIdPrefix: hu.kretaplus
+  deploymentTarget:
+    iOS: "26.0"
+  createIntermediateGroups: true
+  generateEmptyDirectories: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0.0"
+    CURRENT_PROJECT_VERSION: "1"
+    DEVELOPMENT_TEAM: ""
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    SWIFT_EMIT_LOC_STRINGS: NO
+packages:
+  KretaKit:
+    path: KretaKit
+targets:
+  KretaPlus:
+    type: application
+    platform: iOS
+    sources:
+      - path: App/KretaPlus
+      - path: Shared
+    dependencies:
+      - package: KretaKit
+      - target: KretaPlusWidgets
+        embed: true
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: "Kréta+"
+        CFBundleDevelopmentRegion: hu
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        ITSAppUsesNonExemptEncryption: false
+        UILaunchScreen:
+          UIColorName: ""
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UIAppFonts:
+          - KretaDisplay-CondensedExtraBold.ttf
+          - KretaDisplay-ExtraBold.ttf
+          - KretaDisplay-SemiBold.ttf
+          - KretaDisplay-CondensedMedium.ttf
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UIUserInterfaceStyle: Dark
+        NSSupportsLiveActivities: true
+        BGTaskSchedulerPermittedIdentifiers:
+          - hu.kretaplus.refresh
+        UIBackgroundModes:
+          - fetch
+        NSFaceIDUsageDescription: "A Kréta+ Face ID-val zárhatja le a jegyeidet."
+        NSRemindersFullAccessUsageDescription: "A házi feladatokat az Emlékeztetőkbe exportálhatod."
+        NSCalendarsWriteOnlyAccessUsageDescription: "A számonkéréseket és az órarendet a Naptárba exportálhatod."
+        NSAlarmKitUsageDescription: "Az okos ébresztő a holnapi első órához igazodik."
+        NSPhotoLibraryUsageDescription: "Fotókat csatolhatsz a dolgozatokhoz (pl. a füzetedből)."
+        CFBundleURLTypes:
+          - CFBundleURLName: hu.kretaplus.app
+            CFBundleURLSchemes: [kretaplus]
+    entitlements:
+      path: App/KretaPlus.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.hu.kretaplus.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: hu.kretaplus.app
+        PRODUCT_NAME: KretaPlus
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_ALTERNATE_APPICON_NAMES: "AppIconPaper AppIconHighlighter"
+        ASSETCATALOG_COMPILER_INCLUDE_ALL_APPICON_ASSETS: YES
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        SUPPORTS_MACCATALYST: NO
+  KretaPlusWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+      - path: Shared
+      - path: App/KretaPlus/Resources/Fonts
+        buildPhase: resources
+    dependencies:
+      - package: KretaKit
+    info:
+      path: Widgets/Info.plist
+      properties:
+        CFBundleDisplayName: "Kréta+"
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UIAppFonts:
+          - KretaDisplay-CondensedExtraBold.ttf
+          - KretaDisplay-ExtraBold.ttf
+          - KretaDisplay-SemiBold.ttf
+          - KretaDisplay-CondensedMedium.ttf
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/KretaPlusWidgets.entitlements
+      properties:
+        com.apple.security.application-groups:
+          - group.hu.kretaplus.shared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: hu.kretaplus.app.widgets
+        PRODUCT_NAME: KretaPlusWidgets
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+  KretaPlusUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: UITests
+    dependencies:
+      - target: KretaPlus
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: hu.kretaplus.app.uitests
+        TEST_TARGET_NAME: KretaPlus
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  KretaPlus:
+    build:
+      targets:
+        KretaPlus: all
+        KretaPlusWidgets: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - KretaPlusUITests
+    archive:
+      config: Release
