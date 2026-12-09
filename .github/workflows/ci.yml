@@ -160,6 +160,7 @@ jobs:
             2>&1 | tee uitest.log | grep -E "error:|Test Case|passed|failed|TEST (SUCCEEDED|FAILED)" || true
           ls screenshots-out | head -80
           test "$(ls screenshots-out | wc -l)" -gt 10
+          grep -q "TEST SUCCEEDED" uitest.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -167,7 +168,9 @@ jobs:
           path: screenshots-out
           if-no-files-found: ignore
       - name: Push to screenshots branch
+        if: always()
         run: |
+          [ -n "$(ls screenshots-out 2>/dev/null)" ] || exit 0
           cd screenshots-out
           {
             echo "# Kréta+ visual QA screenshots"

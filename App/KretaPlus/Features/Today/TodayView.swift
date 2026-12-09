@@ -251,7 +251,7 @@ struct RevealableGradeSlip: View {
             Text(grade.subject.name).font(.subheadline.weight(.bold)).foregroundStyle(Theme.ink).lineLimit(1)
             ZStack {
                 if model.isHidden(grade) {
-                    ScratchReveal(lineWidth: 30, onReveal: { model.reveal(grade.id) }) {
+                    ScratchReveal(lineWidth: 30, bleed: 8, onReveal: { model.reveal(grade.id) }) {
                         CircledGrade(text: gradeText(grade), size: 44, seed: grade.id.count, animate: true)
                     } cover: {
                         FoilCover(hint: "kaparj", color: color.opacity(0.9))

@@ -31,7 +31,8 @@ struct KineticGlyphs: TextRenderer, Animatable {
             c.translateBy(x: r.midX, y: r.midY)
             c.rotate(by: .degrees((1 - e) * (i.isMultiple(of: 2) ? 7 : -6)))
             c.translateBy(x: -r.midX, y: -r.midY)
-            if e < 1 { c.addFilter(.blur(radius: (1 - e) * 8)) }
+            // Per-glyph blur is costly; only for short headlines.
+            if e < 1 && count <= 28 { c.addFilter(.blur(radius: (1 - e) * 8)) }
             c.draw(slice)
         }
     }

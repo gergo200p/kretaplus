@@ -97,7 +97,6 @@ struct Highlighter: ViewModifier {
                         .frame(width: geo.size.width * progress + 8, height: geo.size.height * 0.62)
                         .rotationEffect(.degrees(-0.8))
                         .offset(x: -4, y: geo.size.height * 0.22)
-                        .blendMode(.multiply)
                 }
                 .onAppear {
                     if reduceMotion { progress = 1 } else {
@@ -177,10 +176,15 @@ struct CorrectionTape: View {
     var body: some View {
         ZStack(alignment: .leading) {
             Text(old).font(.subheadline).foregroundStyle(Theme.pencil)
-            Text(old).font(.subheadline).hidden()
-                .padding(.horizontal, 3)
-                .background(Theme.tape.shadow(.drop(color: .black.opacity(0.25), radius: 0, x: 0, y: 1)))
-                .scaleEffect(x: progress, y: 1, anchor: .leading)
+            // Tape is as wide as the wider of the two names, so the correction always covers.
+            ZStack(alignment: .leading) {
+                Text(old).font(.subheadline)
+                Text(new).font(.subheadline.weight(.semibold)).padding(.leading, 4)
+            }
+            .hidden()
+            .padding(.horizontal, 3)
+            .background(Theme.tape.shadow(.drop(color: .black.opacity(0.25), radius: 0, x: 0, y: 1)))
+            .scaleEffect(x: progress, y: 1, anchor: .leading)
             Text(new).font(.subheadline.weight(.semibold)).foregroundStyle(Theme.ballpoint)
                 .padding(.leading, 4)
                 .opacity(progress)

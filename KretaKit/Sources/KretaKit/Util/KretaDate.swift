@@ -6,26 +6,37 @@ import Foundation
 public enum KretaDate {
     public static let timeZone = TimeZone(identifier: "Europe/Budapest") ?? .current
 
-    public static var calendar: Calendar {
+    public static let calendar: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = timeZone
         c.locale = Locale(identifier: "hu_HU")
         c.firstWeekday = 2
         c.minimumDaysInFirstWeek = 4
         return c
-    }
+    }()
+
+    // Formatters are expensive to create; they are thread-safe for formatting/parsing, so cache them.
+    nonisolated(unsafe) private static var formatterCache: [String: DateFormatter] = [:]
+    nonisolated(unsafe) private static let isoPlain: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime]; return f
+    }()
+    nonisolated(unsafe) private static let isoFractional: ISO8601DateFormatter = {
+        let f = ISO8601DateFormatter(); f.formatOptions = [.withInternetDateTime, .withFractionalSeconds]; return f
+    }()
+    private static let cacheLock = NSLock()
 
     private static func isoFormatter(fractional: Bool) -> ISO8601DateFormatter {
-        let f = ISO8601DateFormatter()
-        f.formatOptions = fractional ? [.withInternetDateTime, .withFractionalSeconds] : [.withInternetDateTime]
-        return f
+        fractional ? isoFractional : isoPlain
     }
 
     private static func localFormatter(_ format: String) -> DateFormatter {
+        cacheLock.lock(); defer { cacheLock.unlock() }
+        if let f = formatterCache[format] { return f }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
         f.timeZone = timeZone
         f.dateFormat = format
+        formatterCache[format] = f
         return f
     }
 

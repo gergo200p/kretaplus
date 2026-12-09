@@ -85,8 +85,8 @@ struct RootView: View {
             LoginView(prefill: model.loginPrefill, isReauth: true)
         }
         .fullScreenCover(isPresented: $model.showWrapped) {
-            if let snap = model.snapshot, let ed = model.wrappedEdition {
-                WrappedStoryView(report: WrappedEngine.build(snap, edition: ed, now: model.now))
+            if let report = model.wrappedReport {
+                WrappedStoryView(report: report)
                     .navigationTransition(.zoom(sourceID: model.wrappedSource, in: wrappedNS))
             }
         }

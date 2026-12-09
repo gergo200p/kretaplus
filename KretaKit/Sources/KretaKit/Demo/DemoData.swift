@@ -155,7 +155,15 @@ public enum DemoData {
             lessons[todayIdx[todayIdx.count - 1]].substituteTeacher = nil
         }
 
+        // Maths gets a real comeback arc (drives the Comeback slide and "A Comeback Kid"):
+        // stuck around 2.7 until a spring pivot, then a quick climb to ~4.6.
+        let nowYear = KretaDate.components(now).year ?? 2026
+        let pivot = min(KretaDate.make(nowYear, 4, 15), now.addingTimeInterval(-100 * 86400))
         func skill(_ p: SubjectPlan, at d: Date) -> Double {
+            if p.category == "matematika" {
+                let x = d.timeIntervalSince(pivot) / (21 * 86400)
+                return p.skillStart + (p.skillEnd + 0.1 - p.skillStart) / (1 + exp(-x))
+            }
             let f = d.timeIntervalSince(overallStart) / totalSpan
             return p.skillStart + (p.skillEnd - p.skillStart) * min(1, max(0, f))
         }
@@ -240,6 +248,8 @@ public enum DemoData {
             if let l = lessons.first(where: { KretaDate.isSameDay($0.start, day) && $0.subject?.id == subjects[si].id }) ?? lessons.first(where: { KretaDate.isSameDay($0.start, day) }) {
                 let subj = l.subject ?? subjects[si]
                 let pi = plans.firstIndex { $0.name == subj.name } ?? si
+                tests.removeAll { KretaDate.isSameDay($0.date, day) && $0.subject.id == subj.id }
+                grades.removeAll { $0.id.hasPrefix("G-T-") && $0.subject.id == subj.id && KretaDate.isSameDay($0.date, KretaDate.addDays(3, to: day)) }
                 tests.append(AnnouncedTest(id: "T-HELL-\(n)", date: day, announcedAt: KretaDate.addDays(-10, to: day), subject: subj,
                                            topic: plans[pi].topics.last ?? "", mode: "Témazáró dolgozat", teacher: plans[pi].teacher, lessonNumber: l.number))
                 if day < now {
@@ -261,6 +271,16 @@ public enum DemoData {
             tests.append(AnnouncedTest(id: "T-NEXT2", date: KretaDate.startOfDay(next2.start), announcedAt: KretaDate.addDays(-3, to: now), subject: next2.subject!,
                                        topic: "Kiegyezés", mode: "Írásbeli dolgozat", teacher: "Tóth Gábor", lessonNumber: next2.number))
         }
+        // A proper five-streak: 11 fives in a row in the October before "now" (or the one before that).
+        do {
+            let octYear = KretaDate.make(nowYear, 11, 1) < now ? nowYear : nowYear - 1
+            let from = KretaDate.make(octYear, 10, 1), to = KretaDate.make(octYear, 11, 1)
+            let ordered = grades.indices
+                .filter { grades[$0].date >= from && grades[$0].date < to && grades[$0].type == .midYear && grades[$0].value != nil }
+                .sorted { grades[$0].date == grades[$1].date ? grades[$0].id < grades[$1].id : grades[$0].date < grades[$1].date }
+            for i in ordered.dropFirst(2).prefix(11) { grades[i].value = 5; grades[i].textValue = "5" }
+        }
+
         // Only the hand-placed "new" grades may look recent; nothing may be in the future.
         grades.removeAll { $0.recordedAt > now.addingTimeInterval(-36 * 3600) || $0.date > now }
         let recent: [(Int, Int, String)] = [(0, 5, "Írásbeli dolgozat"), (3, 5, "Szóbeli felelet"), (5, 3, "Írásbeli röpdolgozat")]

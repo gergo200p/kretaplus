@@ -14,10 +14,17 @@ struct WrappedStoryView: View {
     @State private var shareItems: [URL] = []
     @State private var showShare = false
     @State private var exporting = false
+    @State private var storyWidth: CGFloat = 390
+    @State private var direction: CGFloat = 1
     @Namespace private var ns
 
     private let autoplay = !ProcessInfo.processInfo.arguments.contains("-uitest")
-    private var slides: [WrappedSlide] { WrappedCopy.slides(for: report) }
+    private let slides: [WrappedSlide]
+
+    init(report: WrappedReport) {
+        self.report = report
+        self.slides = WrappedCopy.slides(for: report)
+    }
 
     var body: some View {
         let slide = slides[index]
@@ -26,14 +33,16 @@ struct WrappedStoryView: View {
             palette.bg.ignoresSafeArea()
             SlideView(slide: slide, report: report, palette: palette, ns: ns)
                 .id(slide.kind)
-                .transition(reduceMotion ? .opacity : .asymmetric(insertion: .opacity.combined(with: .offset(y: 20)),
-                                                                     removal: .opacity.combined(with: .offset(y: -20))))
+                .transition(reduceMotion ? .opacity : .asymmetric(
+                    insertion: .modifier(active: SlipIn(t: 0, dir: direction), identity: SlipIn(t: 1, dir: direction)),
+                    removal: .modifier(active: SlipOut(t: 0), identity: SlipOut(t: 1))))
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("wrappedSlide.\(slide.kind.rawValue)")
             GrainLayer(amount: 0.07)
             chrome(palette)
         }
-        .clipShape(RoundedRectangle(cornerRadius: dragY > 0 ? 24 : 0))
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { storyWidth = $0 }
+        .modifier(DragCard(active: dragY > 0))
         .scaleEffect(reduceMotion ? 1 : 1 - min(0.1, dragY / 2000))
         .offset(y: dragY)
         .gesture(storyGesture)
@@ -104,8 +113,7 @@ struct WrappedStoryView: View {
                 withAnimation(.spring(response: 0.6, dampingFraction: 0.86)) { dragY = 0 }
                 paused = false
                 if held < 0.25 && abs(v.translation.width) < 12 && abs(v.translation.height) < 12 {
-                    let width = UIScreen.main.bounds.width
-                    go(v.location.x < width / 3 ? -1 : +1)
+                    go(v.location.x < storyWidth / 3 ? -1 : +1)
                 }
             }
     }
@@ -115,7 +123,8 @@ struct WrappedStoryView: View {
         if next >= slides.count { dismiss(); return }
         guard next >= 0 else { progress = 0; return }
         Haptics.shared.tick()
-        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.6, dampingFraction: 0.86)) {
+        direction = delta >= 0 ? 1 : -1
+        withAnimation(reduceMotion ? .easeInOut(duration: 0.2) : .spring(response: 0.55, dampingFraction: 0.82)) {
             index = next
             progress = 0
         }
@@ -173,6 +182,36 @@ struct WrappedStoryView: View {
         renderer.scale = 3
         renderer.proposedSize = ProposedViewSize(width: 360, height: 640)
         return renderer.uiImage
+    }
+}
+
+/// A new slide is laid down like a paper slip: slides in from the side, tilted, and settles.
+struct SlipIn: ViewModifier {
+    var t: CGFloat
+    var dir: CGFloat
+    func body(content: Content) -> some View {
+        content
+            .rotationEffect(.degrees(Double((1 - t) * 7 * dir)), anchor: .bottomLeading)
+            .offset(x: (1 - t) * 420 * dir, y: (1 - t) * 30)
+            .shadow(color: .black.opacity(Double(0.45 * (1 - t))), radius: 0, x: -6 * dir, y: 0)
+    }
+}
+
+/// The old slide sinks back under the new one.
+struct SlipOut: ViewModifier {
+    var t: CGFloat
+    func body(content: Content) -> some View {
+        content
+            .scaleEffect(0.9 + 0.1 * t)
+            .brightness(Double(-0.25 * (1 - t)))
+    }
+}
+
+/// Only clips while the story is being dragged down (clipping to the safe area otherwise leaves black bars).
+struct DragCard: ViewModifier {
+    var active: Bool
+    func body(content: Content) -> some View {
+        if active { content.clipShape(RoundedRectangle(cornerRadius: 24)) } else { content }
     }
 }
 

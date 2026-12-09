@@ -33,7 +33,13 @@ public enum WrappedCopy {
             }
         }()
 
-        out.append(WrappedSlide(kind: .intro, kicker: "Kréta+ \(r.edition.shortTitle)", hero: period,
+        let introHero: String = {
+            switch r.edition {
+            case .year(let y): return "\(y)"
+            case .semester(let y, let h): return "\(h == 1 ? "I." : "II.") félév \(String(y).suffix(2))/\(String(y + 1).suffix(2))"
+            }
+        }()
+        out.append(WrappedSlide(kind: .intro, kicker: "Kréta+ \(r.edition.shortTitle)", hero: introHero,
                                 lines: ["\(name),", "ez volt", "a te", "\(period.count > 4 ? "féléved" : "éved")."],
                                 punchline: "Jegyek, órák, hiányzások. Minden, amit a napló tud rólad — csak viccesebben.",
                                 footnotes: r.coverageNote.map { [$0] } ?? []))
@@ -96,7 +102,7 @@ public enum WrappedCopy {
                                 punchline: r.longestFiveStreak >= 5 ? "Ilyenkor a tanári is suttog rólad."
                                     : r.longestFiveStreak >= 2 ? "Rövid, de intenzív. Mint egy jó szünet."
                                     : "Jövőre kettő egymás után. Megbeszéltük.",
-                                footnotes: Array(Set(r.streakSubjects)).sorted().prefix(4).map { $0 }))
+                                footnotes: streakFootnotes(r)))
 
         if let hw = r.hellWeekStart {
             let n = r.hellWeekTests.count
@@ -126,8 +132,7 @@ public enum WrappedCopy {
                                 punchline: r.absenceLessons == 0 ? "Nulla. Ennyi erővel bérelhetnél egy padot a suliban."
                                     : r.absenceLessons < 20 ? "Pár nap, amikor az ágy erősebb volt. Megesik a legjobbakkal is."
                                     : "Volt egy időszak, amikor a teád és a takaród volt a legjobb barátod. Jobbulást utólag is.",
-                                footnotes: [r.lateCount > 0 ? "késés: \(r.lateCount)×, összesen \(r.lateMinutes) perc" : "egyetlen késés sem",
-                                            "\(Int((r.justifiedShare * 100).rounded()))% igazolt"]))
+                                footnotes: [r.lateCount > 0 ? "késés: \(r.lateCount)×, összesen \(r.lateMinutes) perc" : "egyetlen késés sem"]))
 
         out.append(WrappedSlide(kind: .personality, kicker: "A suli-személyiséged", hero: r.archetype.title,
                                 lines: [r.archetype.title], punchline: r.archetype.blurb, footnotes: [r.archetypeReason]))
@@ -139,6 +144,18 @@ public enum WrappedCopy {
                                             "főszereplő: \(r.mainCharacter?.subject.name ?? "–")", "személyiség: \(r.archetype.title)"]))
         return out
     }
+}
+
+private func streakFootnotes(_ r: WrappedReport) -> [String] {
+    var out: [String] = []
+    if let a = r.streakStart, let b = r.streakEnd, r.longestFiveStreak >= 2 {
+        out.append("\(KretaDate.dayLabel(a, weekday: false)) – \(KretaDate.dayLabel(b, weekday: false))")
+    }
+    let subjects = Array(Set(r.streakSubjects)).sorted()
+    if !subjects.isEmpty {
+        out.append(subjects.prefix(4).joined(separator: " · ") + (subjects.count > 4 ? " · +\(subjects.count - 4)" : ""))
+    }
+    return out
 }
 
 extension Int {

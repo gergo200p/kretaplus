@@ -5,6 +5,8 @@ import SwiftUI
 struct ScratchReveal<Content: View, Cover: View>: View {
     var lineWidth: CGFloat = 44
     var threshold: Double = 0.55
+    /// How far the cover bleeds past the content (hand-drawn circles overshoot their frame).
+    var bleed: CGFloat = 0
     var onReveal: () -> Void = {}
     @ViewBuilder var content: Content
     @ViewBuilder var cover: Cover
@@ -21,6 +23,7 @@ struct ScratchReveal<Content: View, Cover: View>: View {
                 content
                 if !revealed {
                     cover
+                        .padding(-bleed)
                         .mask {
                             Canvas { ctx, size in
                                 ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black))

@@ -201,8 +201,9 @@ struct GradesSlide: View {
                             HStack(spacing: 6) {
                                 Text("\(v)").font(KFont.condensed(20)).foregroundStyle(p.fg).frame(width: 14)
                                 Rectangle().fill(v == report.mostCommonGrade ? p.accent : p.fg.opacity(0.75))
-                                    .frame(width: on ? max(3, 90 * CGFloat(c) / CGFloat(maxC)) : 0, height: 12)
+                                    .frame(width: on ? max(3, 62 * CGFloat(c) / CGFloat(maxC)) : 0, height: 12)
                                 Text("\(c)").font(.caption.monospacedDigit().weight(.semibold)).foregroundStyle(p.fg.opacity(0.7))
+                                    .fixedSize()
                             }
                         }
                     }
@@ -238,10 +239,14 @@ struct MainCharacterSlide: View {
                 .padding(.top, 18)
             HStack(alignment: .firstTextBaseline) {
                 Spacer()
-                CountUp(target: Int(((report.mainCharacter?.average ?? 0) * 100).rounded()), font: KFont.condensed(150), color: p.fg,
-                        duration: 1.0, delay: 1.3, format: { String(format: "%.2f", Double($0) / 100).replacingOccurrences(of: ".", with: ",") })
-                    .halftone(3)
-                    .padding(.trailing, -30)
+                ZStack(alignment: .topLeading) {
+                    // Halftone print ghost (static) behind the live count-up.
+                    Text(slide.hero).font(KFont.condensed(150)).foregroundStyle(p.accent.opacity(0.55))
+                        .halftone(3)
+                        .offset(x: 7, y: 7)
+                    CountUp(target: Int(((report.mainCharacter?.average ?? 0) * 100).rounded()), font: KFont.condensed(150), color: p.fg,
+                            duration: 1.0, delay: 1.3, format: { String(format: "%.2f", Double($0) / 100).replacingOccurrences(of: ".", with: ",") })
+                }
             }
             Spacer()
             Punchline(text: slide.punchline, p: p, delay: 2.4)

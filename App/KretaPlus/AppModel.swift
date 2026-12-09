@@ -293,9 +293,14 @@ final class AppModel {
     /// Which on-screen element the Wrapped story zooms out of (matched transition source id).
     var wrappedSource = "teaser"
 
+    /// Built once when the story opens (not on every body evaluation).
+    var wrappedReport: WrappedReport?
+
     func openWrapped(_ edition: WrappedEdition, source: String = "teaser") {
+        guard let snap = snapshot else { return }
         wrappedSource = source
         wrappedEdition = edition
+        wrappedReport = WrappedEngine.build(snap, edition: edition, now: now)
         showWrapped = true
     }
 }

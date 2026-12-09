@@ -70,7 +70,7 @@ struct SyncBadge: View {
                     }
                 }
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(health == .failing || health == .stale ? Theme.paper : Theme.ink)
+                .foregroundStyle(!isDemo && (health == .failing || health == .stale) ? Theme.paper : Theme.ink)
                 .padding(.horizontal, 10).padding(.vertical, 6)
                 .background(health == .failing || health == .stale ? (isDemo ? Theme.highlighter : Theme.redPen) : Theme.highlighter)
                 .clipShape(RoundedRectangle(cornerRadius: 3))
