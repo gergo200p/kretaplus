@@ -242,6 +242,7 @@ struct MessagesList: View {
                 }
                 .padding(.vertical, 10).padding(.trailing, 18)
             }
+            .accessibilityIdentifier("messageRow")
             .buttonStyle(.plain)
         }
     }

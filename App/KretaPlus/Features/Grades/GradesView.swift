@@ -20,6 +20,7 @@ struct GradesView: View {
                                     SubjectRow(summary: sum)
                                 }
                                 .buttonStyle(.plain)
+                                .accessibilityIdentifier("subjectRow")
                             }
                             if summaries.isEmpty { EmptyNote(text: "Idén még nincs jegy. Élvezd, amíg tart.") }
                             Color.clear.frame(height: 40)

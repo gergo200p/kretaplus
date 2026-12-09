@@ -28,6 +28,7 @@ struct TestRadarView: View {
                             VStack(alignment: .leading, spacing: 26) {
                                 ForEach(upcoming) { t in
                                     NavigationLink(value: t.id) { NextTestSlip(test: t, now: model.now) }.buttonStyle(.plain)
+                                        .accessibilityIdentifier("testRow")
                                 }
                             }
                             .padding(.leading, Theme.contentX).padding(.trailing, 28).padding(.top, 10)

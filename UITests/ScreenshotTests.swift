@@ -46,12 +46,12 @@ final class ScreenshotTests: XCTestCase {
         app.swipeUp(); wait(0.8)
         shot("05-grades-scrolled")
         app.swipeDown(); app.swipeDown(); wait(0.6)
-        let firstSubject = app.buttons.matching(NSPredicate(format: "label CONTAINS 'átlag'")).firstMatch
+        let firstSubject = app.buttons["subjectRow"].firstMatch
         if firstSubject.waitForExistence(timeout: 3) { firstSubject.tap(); wait(1.6); shot("06-grade-detail"); app.swipeUp(); wait(0.8); shot("07-grade-detail-whatif"); app.navigationBars.buttons.firstMatch.tap(); wait(0.8) }
 
         tab("Számonkérés")
         shot("08-tests")
-        let firstTest = app.buttons.matching(NSPredicate(format: "label CONTAINS 'nap'")).firstMatch
+        let firstTest = app.buttons["testRow"].firstMatch
         if firstTest.waitForExistence(timeout: 3) { firstTest.tap(); wait(1.4); shot("09-test-detail"); app.navigationBars.buttons.firstMatch.tap(); wait(0.8) }
 
         tab("Füzet")
@@ -60,7 +60,7 @@ final class ScreenshotTests: XCTestCase {
         if picker.waitForExistence(timeout: 3) {
             picker.buttons["Hiányzás"].tap(); wait(1.0); shot("11-absences")
             picker.buttons["Üzenetek"].tap(); wait(1.0); shot("12-messages")
-            let msg = app.buttons.matching(NSPredicate(format: "label CONTAINS 'Osztálykirándulás'")).firstMatch
+            let msg = app.buttons["messageRow"].firstMatch
             if msg.waitForExistence(timeout: 3) { msg.tap(); wait(1.2); shot("13-message-detail"); app.navigationBars.buttons.firstMatch.tap(); wait(0.8) }
             picker.buttons["Feljegyzés"].tap(); wait(1.0); shot("14-notes")
         }

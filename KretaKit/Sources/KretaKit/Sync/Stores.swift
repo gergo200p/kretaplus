@@ -67,6 +67,12 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         public var colorKey: String
         public var cancelled: Bool
         public var substituted: Bool
+
+        public init(id: String, name: String, room: String, teacher: String, start: Date, end: Date, number: Int?,
+                    colorKey: String, cancelled: Bool, substituted: Bool) {
+            self.id = id; self.name = name; self.room = room; self.teacher = teacher; self.start = start; self.end = end
+            self.number = number; self.colorKey = colorKey; self.cancelled = cancelled; self.substituted = substituted
+        }
     }
     public struct HomeworkLite: Codable, Sendable, Equatable, Hashable {
         public var id: String
@@ -75,6 +81,10 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         public var due: Date
         public var colorKey: String
         public var done: Bool
+
+        public init(id: String, subject: String, text: String, due: Date, colorKey: String, done: Bool) {
+            self.id = id; self.subject = subject; self.text = text; self.due = due; self.colorKey = colorKey; self.done = done
+        }
     }
     public struct TestLite: Codable, Sendable, Equatable, Hashable {
         public var id: String
@@ -82,6 +92,10 @@ public struct WidgetSnapshot: Codable, Sendable, Equatable {
         public var topic: String
         public var date: Date
         public var colorKey: String
+
+        public init(id: String, subject: String, topic: String, date: Date, colorKey: String) {
+            self.id = id; self.subject = subject; self.topic = topic; self.date = date; self.colorKey = colorKey
+        }
     }
 
     public var studentFirstName: String

@@ -63,6 +63,7 @@ jobs:
       - name: Build app + widget (iphoneos, unsigned)
         run: |
           set -o pipefail
+          defaults write com.apple.dt.Xcode IDEBuildingContinueBuildingAfterErrors -bool YES
           xcodebuild -project KretaPlus.xcodeproj -scheme KretaPlus -configuration Release \
             -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
@@ -70,7 +71,10 @@ jobs:
           grep -q "BUILD SUCCEEDED" build.log
       - name: Show errors
         if: failure()
-        run: grep -E "error:" build.log | sort -u | head -120 || true
+        run: |
+          grep -E "error:" build.log | sort -u | head -150 || true
+          echo "----- with context -----"
+          grep -E -A3 "error:" build.log | head -300 || true
       - name: Package KretaPlus.ipa
         run: |
           APP=build/Build/Products/Release-iphoneos/KretaPlus.app
