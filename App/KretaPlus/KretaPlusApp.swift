@@ -1,5 +1,6 @@
 import SwiftUI
 import KretaKit
+import BackgroundTasks
 
 @main
 struct KretaPlusApp: App {
@@ -39,15 +40,36 @@ struct KretaPlusApp: App {
     }
 }
 
-import BackgroundTasks
 func scheduleNextRefresh() async {
     let req = BGAppRefreshTaskRequest(identifier: "hu.kretaplus.refresh")
     req.earliestBeginDate = Date().addingTimeInterval(45 * 60)
     try? BGTaskScheduler.shared.submit(req)
 }
 
+private struct WrappedZoomKey: EnvironmentKey { static let defaultValue: Namespace.ID? = nil }
+extension EnvironmentValues {
+    /// Namespace for the zoom transition from a Wrapped entry point into the story.
+    var wrappedZoom: Namespace.ID? {
+        get { self[WrappedZoomKey.self] }
+        set { self[WrappedZoomKey.self] = newValue }
+    }
+}
+
+/// Marks a view as the element the Wrapped story grows out of.
+struct WrappedSourceModifier: ViewModifier {
+    var id: String
+    @Environment(\.wrappedZoom) private var ns
+    func body(content: Content) -> some View {
+        if let ns { content.matchedTransitionSource(id: id, in: ns) } else { content }
+    }
+}
+extension View {
+    func wrappedSource(_ id: String) -> some View { modifier(WrappedSourceModifier(id: id)) }
+}
+
 struct RootView: View {
     @Environment(AppModel.self) private var model
+    @Namespace private var wrappedNS
 
     var body: some View {
         @Bindable var model = model
@@ -58,12 +80,14 @@ struct RootView: View {
             case .ready: MainTabs()
             }
         }
+        .environment(\.wrappedZoom, wrappedNS)
         .sheet(isPresented: $model.showLoginSheet) {
             LoginView(prefill: model.loginPrefill, isReauth: true)
         }
         .fullScreenCover(isPresented: $model.showWrapped) {
             if let snap = model.snapshot, let ed = model.wrappedEdition {
                 WrappedStoryView(report: WrappedEngine.build(snap, edition: ed, now: model.now))
+                    .navigationTransition(.zoom(sourceID: model.wrappedSource, in: wrappedNS))
             }
         }
         .task { await scheduleNextRefresh() }

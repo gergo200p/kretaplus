@@ -59,7 +59,7 @@ enum Notifier {
         var day = KretaDate.startOfDay(now)
         let todayBrief = KretaDate.calendar.date(byAdding: .minute, value: minutes, to: day)!
         if todayBrief <= now { day = KretaDate.addDays(1, to: day) }
-        guard let (lessonDay, lessons) = TodayLogic.nextSchoolDay(after: KretaDate.addDays(-1, to: day), in: s.lessons),
+        guard case let (lessonDay, lessons)? = TodayLogic.nextSchoolDay(after: KretaDate.addDays(-1, to: day), in: s.lessons),
               KretaDate.isSameDay(lessonDay, day) else { return }
         let real = lessons.filter { !$0.isCancelled }
         guard let first = real.first else { return }

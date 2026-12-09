@@ -70,7 +70,7 @@ private struct TodayContent: View {
 
             let today = TodayLogic.lessons(on: now, in: snapshot.lessons)
             if today.isEmpty || today.allSatisfy({ $0.end < now }) {
-                if let (day, lessons) = TodayLogic.nextSchoolDay(after: now, in: snapshot.lessons) {
+                if case let (day, lessons)? = TodayLogic.nextSchoolDay(after: now, in: snapshot.lessons) {
                     SectionHeader(title: KretaDate.isSameDay(day, KretaDate.addDays(1, to: now)) ? "Holnap" : KretaDate.dayLabel(day).capitalized,
                                   trailing: "\(lessons.filter { !$0.isCancelled }.count) óra")
                     TimetableList(lessons: lessons, now: now)
@@ -368,7 +368,7 @@ private struct WrappedTeaser: View {
         let month = KretaDate.components(now).month ?? 1
         if month == 12 || month == 1 || month == 2 || month == 6 || month == 7 || model.isDemo {
             let edition = teaserEdition(now: now, month: month)
-            Button { model.openWrapped(edition) } label: {
+            Button { model.openWrapped(edition, source: "teaser") } label: {
                 HStack(alignment: .center, spacing: 12) {
                     VStack(alignment: .leading, spacing: 0) {
                         Text("kész a").marginNote(Theme.ink.opacity(0.7), size: 11)
@@ -383,6 +383,7 @@ private struct WrappedTeaser: View {
                 .clipShape(RoundedRectangle(cornerRadius: 2))
                 .shadow(color: .black.opacity(0.45), radius: 0, x: 0, y: 4)
                 .rotationEffect(.degrees(-1.2))
+                .wrappedSource("teaser")
             }
             .buttonStyle(.plain)
             .padding(.leading, Theme.contentX - 8).padding(.trailing, 24).padding(.top, 26)

@@ -290,7 +290,11 @@ final class AppModel {
         return full
     }
 
-    func openWrapped(_ edition: WrappedEdition) {
+    /// Which on-screen element the Wrapped story zooms out of (matched transition source id).
+    var wrappedSource = "teaser"
+
+    func openWrapped(_ edition: WrappedEdition, source: String = "teaser") {
+        wrappedSource = source
         wrappedEdition = edition
         showWrapped = true
     }

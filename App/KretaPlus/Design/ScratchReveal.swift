@@ -41,7 +41,7 @@ struct ScratchReveal<Content: View, Cover: View>: View {
                                     if v.translation == .zero { strokes.append([v.location]) } else if strokes.isEmpty { strokes.append([v.location]) } else { strokes[strokes.count - 1].append(v.location) }
                                     mark(v.location, in: geo.size)
                                     let now = Date()
-                                    if let (lp, lt) = lastPoint {
+                                    if case let (lp, lt)? = lastPoint {
                                         let speed = hypot(v.location.x - lp.x, v.location.y - lp.y) / max(0.001, now.timeIntervalSince(lt))
                                         Haptics.shared.scratch(speed: speed)
                                     }

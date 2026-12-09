@@ -56,14 +56,14 @@ struct MoreView: View {
         Section("Wrapped") {
             let now = model.now
             if case .available(let ed) = WrappedEngine.yearEdition(now: now) {
-                Button { model.openWrapped(ed) } label: { wrappedRow(ed.title, sub: "naptári év", color: Theme.highlighter) }
+                Button { model.openWrapped(ed, source: "moreYear") } label: { wrappedRow(ed.title, sub: "naptári év", color: Theme.highlighter).wrappedSource("moreYear") }
                     .accessibilityIdentifier("openYearWrapped")
             }
             if let next = WrappedEngine.nextYearUnlock(now: now) {
                 Text("Az idei Év Wrapped \(KretaDate.dayLabel(next, weekday: false)) nyílik.").font(.caption).foregroundStyle(Theme.pencil)
             }
             if case .available(let ed) = WrappedEngine.semesterEdition(now: now, calendar: model.snapshot?.calendar ?? []) {
-                Button { model.openWrapped(ed) } label: { wrappedRow(ed.title, sub: "lezárt félév", color: SubjectPalette.hex(0xF15BB5)) }
+                Button { model.openWrapped(ed, source: "moreSemester") } label: { wrappedRow(ed.title, sub: "lezárt félév", color: SubjectPalette.hex(0xF15BB5)).wrappedSource("moreSemester") }
                     .accessibilityIdentifier("openSemesterWrapped")
             }
         }
@@ -107,7 +107,7 @@ struct MoreView: View {
         Section {
             Stepper("Ébresztés az első óra előtt: \(leadMinutes) perccel", value: $leadMinutes, in: 20...180, step: 5)
                 .onChange(of: leadMinutes) { _, v in AlarmService.leadMinutes = v }
-            if let s = model.snapshot, let (wake, lesson) = AlarmService.wakeTime(snapshot: s, now: model.now) {
+            if let s = model.snapshot, case let (wake, lesson)? = AlarmService.wakeTime(snapshot: s, now: model.now) {
                 Button {
                     Task {
                         do { try await AlarmService.schedule(at: wake, lesson: lesson); alarmMessage = "Beállítva: \(KretaDate.dayLabel(wake)) \(KretaDate.time(wake))" }

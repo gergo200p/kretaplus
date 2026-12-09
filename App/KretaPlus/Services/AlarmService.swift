@@ -14,7 +14,7 @@ enum AlarmService {
     }
 
     static func wakeTime(snapshot: Snapshot, now: Date) -> (Date, Lesson)? {
-        guard let (_, lessons) = TodayLogic.nextSchoolDay(after: now, in: snapshot.lessons),
+        guard case let (_, lessons)? = TodayLogic.nextSchoolDay(after: now, in: snapshot.lessons),
               let first = lessons.first(where: { !$0.isCancelled }) else { return nil }
         return (first.start.addingTimeInterval(-Double(leadMinutes) * 60), first)
     }

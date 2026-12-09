@@ -36,7 +36,7 @@ jobs:
 
   ios:
     name: KretaKit tests + unsigned IPA (macOS, Xcode 26)
-    runs-on: macos-26
+    runs-on: ${{ vars.MACOS_RUNNER || 'macos-26-intel' }}
     needs: kretakit-linux
     defaults:
       run:
@@ -102,7 +102,7 @@ jobs:
 
   screenshots:
     name: Visual QA screenshots (demo mode, simulator)
-    runs-on: macos-26
+    runs-on: ${{ vars.MACOS_RUNNER || 'macos-26-intel' }}
     needs: ios
     permissions:
       contents: write
