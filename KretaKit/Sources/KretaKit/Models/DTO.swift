@@ -135,12 +135,12 @@ public struct HaziFeladatDTO: Codable, Sendable {
 }
 
 public struct MulasztasDTO: Codable, Sendable {
-    public struct Ora: Codable, Sendable { public var KezdoDatum: String?; public var VegDatum: String?; public var Oraszam: Int? }
+    public struct OraDTO: Codable, Sendable { public var KezdoDatum: String?; public var VegDatum: String?; public var Oraszam: Int? }
     public var Uid: String?
     public var Datum: String?
     public var RogzitoTanarNeve: String?
     public var Tantargy: TantargyDTO?
-    public var Ora: Ora?
+    public var Ora: OraDTO?
     public var Tipus: NUD?
     public var KesesPercben: Int?
     public var IgazolasAllapota: String?

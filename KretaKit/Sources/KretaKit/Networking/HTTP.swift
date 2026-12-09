@@ -91,7 +91,6 @@ public final class URLSessionTransport: NSObject, HTTPTransport, @unchecked Send
         config.httpCookieAcceptPolicy = .always
         config.timeoutIntervalForRequest = 25
         config.requestCachePolicy = .reloadIgnoringLocalCacheData
-        config.waitsForConnectivity = false
         let delegate = RedirectDelegate()
         session = URLSession(configuration: config, delegate: delegate, delegateQueue: nil)
         super.init()
