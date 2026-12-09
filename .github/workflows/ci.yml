@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+    branches: ["claude/**", "main"]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  kretakit-linux:
+    name: KretaKit tests (Linux, fast)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Swift version
+        run: swift --version
+      - name: Test
+        working-directory: KretaKit
+        run: swift test 2>&1 | tee ../kretakit-linux.log
+      - name: Summary
+        if: always()
+        run: |
+          echo '### KretaKit (Linux)' >> $GITHUB_STEP_SUMMARY
+          grep -E "Executed|error:|failed" kretakit-linux.log | tail -40 | sed 's/^/    /' >> $GITHUB_STEP_SUMMARY || true

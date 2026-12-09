@@ -1,0 +1,11 @@
+.DS_Store
+.build/
+.swiftpm/
+*.xcodeproj/
+DerivedData/
+build/
+*.ipa
+.env
+*.env
+xcuserdata/
+screenshots-out/
