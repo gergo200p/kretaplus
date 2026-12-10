@@ -7,9 +7,7 @@ final class ScreenshotTests: XCTestCase {
 
     override func setUp() {
         continueAfterFailure = true
-        app = XCUIApplication()
-        app.launchArguments = ["-demo", "-uitest", "-demoNow", "2026-12-09T09:12"]
-        app.launch()
+        app = XCUIApplication()   // each test launches itself (see launch(tab:))
     }
 
     private func shot(_ name: String) {
@@ -26,17 +24,11 @@ final class ScreenshotTests: XCTestCase {
 
     private func wait(_ s: Double) { Thread.sleep(forTimeInterval: s) }
 
-    /// Taps a tab. The iOS 26 tab bar minimises while scrolling, so expand it first if needed.
-    private func tab(_ label: String) {
-        let byLabel = NSPredicate(format: "label == %@", label)
-        var b = app.tabBars.buttons.matching(byLabel).firstMatch
-        if !b.waitForExistence(timeout: 2) {
-            app.swipeDown(); app.swipeDown(); wait(0.8)
-            b = app.tabBars.buttons.matching(byLabel).firstMatch
-            if !b.waitForExistence(timeout: 3) { b = app.buttons.matching(byLabel).firstMatch }
-        }
-        if b.exists { b.tap() }
-        wait(1.2)
+    /// Relaunches straight into a tab: no tab-bar queries, which time out on the slow CI simulator.
+    private func launch(tab: String) {
+        app.launchArguments = ["-demo", "-uitest", "-demoNow", "2026-12-09T09:12", "-startTab", tab]
+        app.launch()
+        wait(2.5)
     }
 
     private func back() {
@@ -56,14 +48,14 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func test00Login() {
-        app.terminate()
         app.launchArguments = ["-uitest", "-loginScreen", "-demoNow", "2026-12-09T09:12"]
         app.launch()
         wait(2.5)
         shot("00-login")
     }
 
-    func test01MainScreens() {
+    func test01Today() {
+        launch(tab: "today")
         XCTAssertTrue(app.staticTexts["Ma"].waitForExistence(timeout: 15))
         wait(2.0)
         shot("01-today")
@@ -71,32 +63,40 @@ final class ScreenshotTests: XCTestCase {
         shot("02-today-scrolled")
         scroll(0.5)
         shot("03-today-timetable")
+    }
 
-        tab("Jegyek")
+    func test02Grades() {
+        launch(tab: "grades")
         shot("04-grades")
         scroll(0.5)
         shot("05-grades-scrolled")
         app.swipeDown(); app.swipeDown(); wait(0.6)
         let firstSubject = app.buttons["subjectRow"].firstMatch
-        if firstSubject.waitForExistence(timeout: 3) { firstSubject.tap(); wait(1.6); shot("06-grade-detail"); scroll(0.55); shot("07-grade-detail-whatif"); back() }
+        if firstSubject.waitForExistence(timeout: 5) { firstSubject.tap(); wait(1.6); shot("06-grade-detail"); scroll(0.55); shot("07-grade-detail-whatif") }
+    }
 
-        tab("Számonkérés")
+    func test03Tests() {
+        launch(tab: "tests")
         shot("08-tests")
         let firstTest = app.buttons["testRow"].firstMatch
-        if firstTest.waitForExistence(timeout: 3) { firstTest.tap(); wait(1.4); shot("09-test-detail"); back() }
+        if firstTest.waitForExistence(timeout: 5) { firstTest.tap(); wait(1.4); shot("09-test-detail") }
+    }
 
-        tab("Füzet")
+    func test04Inbox() {
+        launch(tab: "inbox")
         shot("10-homework")
         let picker = app.segmentedControls.firstMatch
-        if picker.waitForExistence(timeout: 3) {
+        if picker.waitForExistence(timeout: 5) {
             picker.buttons["Hiányzás"].tap(); wait(1.0); shot("11-absences")
             picker.buttons["Üzenetek"].tap(); wait(1.0); shot("12-messages")
             let msg = app.buttons["messageRow"].firstMatch
-            if msg.waitForExistence(timeout: 3) { msg.tap(); wait(2.0); shot("13-message-detail"); back() }
+            if msg.waitForExistence(timeout: 5) { msg.tap(); wait(2.0); shot("13-message-detail"); back() }
             picker.buttons["Feljegyzés"].tap(); wait(1.0); shot("14-notes")
         }
+    }
 
-        tab("Több")
+    func test05More() {
+        launch(tab: "more")
         shot("15-more")
         let debug = app.buttons["debugLink"]
         var tries = 0
@@ -104,9 +104,8 @@ final class ScreenshotTests: XCTestCase {
         if debug.exists { debug.tap(); wait(1.2); shot("16-debug") }
     }
 
-    func test02Wrapped() {
-        XCTAssertTrue(app.staticTexts["Ma"].waitForExistence(timeout: 15))
-        tab("Több")
+    func test06Wrapped() {
+        launch(tab: "more")
         let open = app.buttons["openYearWrapped"]
         XCTAssertTrue(open.waitForExistence(timeout: 5))
         open.tap()
@@ -133,9 +132,8 @@ final class ScreenshotTests: XCTestCase {
         }
     }
 
-    func test03SemesterWrappedIntro() {
-        XCTAssertTrue(app.staticTexts["Ma"].waitForExistence(timeout: 15))
-        tab("Több")
+    func test07SemesterWrappedIntro() {
+        launch(tab: "more")
         let open = app.buttons["openSemesterWrapped"]
         if open.waitForExistence(timeout: 5) {
             open.tap(); wait(5.0); shot("w-semester-01-intro")

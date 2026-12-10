@@ -146,4 +146,4 @@ These are calls made autonomously, as the SPEC asked:
 
 - **CI uses `macos-26-intel` by default.** The first arm64 `macos-26` job was never picked up: GitHub reported "capacity constraints … not acquired by Runner". The image is the same macOS 26 with Xcode 26. To go back to Apple silicon, set the repository variable `MACOS_RUNNER` to `macos-26`.
 - **"Main character" uses a credibility-weighted average:** `(avg·n + 4·4) / (n + 4)`. Otherwise a subject with six fives would beat one with fourteen near-perfect grades. Boss fight is the lowest plain average among the other subjects.
-- **The tab bar stays expanded under UI tests.** Users get `.tabBarMinimizeBehavior(.onScrollDown)`. XCUITest can't reliably reach the other tabs once the bar shrinks to a single button.
+- **The tab bar stays expanded under UI tests.** Users get `.tabBarMinimizeBehavior(.onScrollDown)`. XCUITest can't reliably reach the other tabs once the bar shrinks to a single button. Each screenshot test also launches straight into its tab (`-startTab grades`), because tab-bar queries sometimes time out on the slow Intel CI simulator.

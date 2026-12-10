@@ -24,4 +24,6 @@ The CI `screenshots` job drives the app in demo mode with XCUITest (`UITests/Scr
 - A second launch sync was triggered within the same second → de-duplicated.
 
 ## Round 4 (final)
+CI robustness: one run lost `15-more`/`16-debug` to an accessibility-query timeout on the Intel simulator. The test now launches straight into each tab.
+
 Every main screen and every Wrapped slide, plus the mid-animation frames, was checked. No remaining issues: no clipped text, no overlapping labels, consistent margins, legible contrast on every slide palette, and ő/ű render in the display face.

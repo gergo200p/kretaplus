@@ -77,6 +77,9 @@ final class AppModel {
         }
         currentAccountId = Shared.defaults.string(forKey: currentKey) ?? accounts.first?.id
         if ProcessInfo.processInfo.arguments.contains("-loginScreen") { phase = .login; return }   // UI tests
+        // UI tests open straight into a tab (`-startTab grades`), so they never query the tab bar.
+        let args = ProcessInfo.processInfo.arguments
+        if let i = args.firstIndex(of: "-startTab"), i + 1 < args.count, let t = AppTab(rawValue: args[i + 1]) { selectedTab = t }
         if ProcessInfo.processInfo.arguments.contains("-demo") {
             startDemo()
             return
