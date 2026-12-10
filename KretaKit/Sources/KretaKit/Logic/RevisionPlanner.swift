@@ -67,17 +67,22 @@ public struct StudyItem: Hashable, Sendable, Identifiable {
 }
 
 public enum StudyAgenda {
-    /// What to study today: today's sessions of every upcoming test plus earlier ones not ticked off,
+    /// What to study today: today's sessions of every upcoming test plus the latest one not ticked off,
     /// most urgent test first. `tomorrow` is a preview of the next day's sessions.
     public static func make(tests: [AnnouncedTest], now: Date, done: Set<String>) -> (today: [StudyItem], tomorrow: [StudyItem]) {
         let today = KretaDate.startOfDay(now)
         let tomorrow = KretaDate.addDays(1, to: today)
         var t: [StudyItem] = [], n: [StudyItem] = []
         for test in tests.sorted(by: { $0.date < $1.date }) {
-            for s in RevisionPlanner.plan(for: test, now: now, otherTests: tests) {
+            let plan = RevisionPlanner.plan(for: test, now: now, otherTests: tests)
+            // Only the most recent missed step carries over: a wall of "missed" rows helps nobody
+            // (e.g. right after installing the app, for a test announced a week ago).
+            if let missed = plan.last(where: { KretaDate.startOfDay($0.day) < today && !done.contains($0.id) }) {
+                t.append(StudyItem(session: missed, test: test, isOverdue: true))
+            }
+            for s in plan {
                 let day = KretaDate.startOfDay(s.day)
                 if day == today { t.append(StudyItem(session: s, test: test, isOverdue: false)) }
-                else if day < today, !done.contains(s.id) { t.append(StudyItem(session: s, test: test, isOverdue: true)) }
                 else if day == tomorrow { n.append(StudyItem(session: s, test: test, isOverdue: false)) }
             }
         }

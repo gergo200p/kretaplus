@@ -303,15 +303,16 @@ struct StudyTodaySection: View {
                         if !done.contains(item.id) { Haptics.shared.tick() }
                     }
                 }
-                ForEach(agenda.tomorrow.prefix(3)) { item in
+                ForEach(Array(agenda.tomorrow.prefix(3).enumerated()), id: \.element.id) { i, item in
                     HStack(alignment: .firstTextBaseline, spacing: 12) {
-                        Text("holnap").marginNote(Theme.pencil, size: 10)
+                        Text(i == 0 ? "holnap" : "").marginNote(Theme.pencil, size: 10)
                             .frame(width: Theme.marginX - 4, alignment: .trailing)
                         Text("\(item.test.subject.name): \(item.session.task)")
                             .font(.footnote).foregroundStyle(Theme.paper.opacity(0.6)).lineLimit(2)
                         Spacer(minLength: 0)
                     }
                     .padding(.trailing, 18).padding(.vertical, 3)
+                    .padding(.top, i == 0 ? 6 : 0)
                 }
             }
             .accessibilityIdentifier("studyToday")
@@ -330,7 +331,7 @@ private struct StudyRow: View {
         let days = KretaDate.daysBetween(now, item.test.date)
         HStack(alignment: .top, spacing: 12) {
             VStack(alignment: .trailing, spacing: 1) {
-                Text(days == 1 ? "holnap" : "\(days) nap").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(color)
+                Text("\(days) nap").marginNote(color, size: 11).monospacedDigit()
                 if item.isOverdue { Text("elmaradt").marginNote(Theme.redPen, size: 9) }
             }
             .frame(width: Theme.marginX - 4, alignment: .trailing)

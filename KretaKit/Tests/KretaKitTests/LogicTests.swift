@@ -80,6 +80,9 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(agenda.tomorrow.contains { $0.test.id == "math" }, "tomorrow's step is previewed")
         XCTAssertFalse(agenda.today.contains { KretaDate.isSameDay($0.session.day, math.date) }, "never on the test day")
 
+        let nothingTicked = StudyAgenda.make(tests: [math], now: now, done: [])
+        XCTAssertEqual(nothingTicked.today.filter(\.isOverdue).map(\.session.id), [dec6.id], "only the latest missed step carries over")
+
         let raw = StudyAgenda.toggled("a", in: StudyAgenda.toggled("b", in: ""))
         XCTAssertEqual(StudyAgenda.doneSet(raw), ["a", "b"])
         XCTAssertEqual(StudyAgenda.doneSet(StudyAgenda.toggled("a", in: raw)), ["b"])
