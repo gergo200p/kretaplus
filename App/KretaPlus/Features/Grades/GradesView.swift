@@ -52,7 +52,7 @@ private struct OverallHeader: View {
                     .font(KFont.condensed(92))
                     .foregroundStyle(Theme.highlighter)
                     .contentTransition(.numericText())
-                    .offset(x: 14)
+                    .lineLimit(1).minimumScaleFactor(0.7)
                     .accessibilityLabel("Átlag: \(overall?.hu() ?? "nincs")")
             }
             // Distribution as tally bars
@@ -190,10 +190,10 @@ struct SubjectDetailView: View {
                             RuleMark(y: .value("Osztály", c))
                                 .lineStyle(StrokeStyle(lineWidth: 1, dash: [4, 4]))
                                 .foregroundStyle(Theme.pencil)
-                                .annotation(position: .top, alignment: .leading) { Text("osztály").marginNote(size: 9) }
+                                .annotation(position: c > 4.4 ? .bottom : .top, alignment: .trailing) { Text("osztály \(c.hu())").marginNote(size: 9) }
                         }
                     }
-                    .chartYScale(domain: 1...5)
+                    .chartYScale(domain: 0.6...5.4)
                     .chartYAxis { AxisMarks(values: [1, 2, 3, 4, 5]) { _ in AxisGridLine().foregroundStyle(Theme.pencil.opacity(0.25)); AxisValueLabel().foregroundStyle(Theme.pencil) } }
                     .chartXAxis { AxisMarks(values: .stride(by: .month)) { _ in AxisValueLabel(format: .dateTime.month(.abbreviated)).foregroundStyle(Theme.pencil) } }
                     .frame(height: 200)

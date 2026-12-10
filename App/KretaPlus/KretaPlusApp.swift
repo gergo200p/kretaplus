@@ -107,6 +107,25 @@ struct MainTabs: View {
             Tab("Több", systemImage: "ellipsis", value: AppTab.more) { MoreView() }
         }
         .tabViewStyle(.sidebarAdaptable)
-        .tabBarMinimizeBehavior(.onScrollDown)
+        // UI tests need every tab reachable at all times; users get the minimising bar.
+        .tabBarMinimizeBehavior(model.isUITest ? .never : .onScrollDown)
+        .overlay(alignment: .top) { StatusBarScrim() }
+    }
+}
+
+/// Paper never scrolls "under" the clock: a short ink fade behind the status bar.
+struct StatusBarScrim: View {
+    var body: some View {
+        GeometryReader { g in
+            LinearGradient(stops: [.init(color: Theme.ink, location: 0),
+                                   .init(color: Theme.ink.opacity(0.92), location: 0.7),
+                                   .init(color: Theme.ink.opacity(0), location: 1)],
+                           startPoint: .top, endPoint: .bottom)
+                .frame(height: g.safeAreaInsets.top + 12)
+                .offset(y: -g.safeAreaInsets.top)
+        }
+        .frame(height: 0)
+        .allowsHitTesting(false)
+        .accessibilityHidden(true)
     }
 }

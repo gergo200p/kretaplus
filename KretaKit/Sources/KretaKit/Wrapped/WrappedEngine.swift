@@ -181,7 +181,9 @@ public enum WrappedEngine {
             guard list.count >= 3, let avg = Averages.weighted(list) else { return nil }
             return WrappedSubjectStat(subject: list[0].subject, average: avg, gradeCount: list.count)
         }
-        let main = stats.max { $0.average == $1.average ? $0.gradeCount < $1.gradeCount : $0.average < $1.average }
+        // Credibility-weighted: six fives in music shouldn't beat fourteen near-perfect English grades.
+        func credibility(_ s: WrappedSubjectStat) -> Double { (s.average * Double(s.gradeCount) + 4.0 * 4) / Double(s.gradeCount + 4) }
+        let main = stats.max { credibility($0) == credibility($1) ? $0.gradeCount < $1.gradeCount : credibility($0) < credibility($1) }
         let boss = stats.filter { $0.subject.key != main?.subject.key }.min { $0.average < $1.average }
 
         // Comeback: first half vs second half of the subject's grades in the period

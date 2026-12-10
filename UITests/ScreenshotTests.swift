@@ -55,6 +55,14 @@ final class ScreenshotTests: XCTestCase {
         wait(1.0)
     }
 
+    func test00Login() {
+        app.terminate()
+        app.launchArguments = ["-uitest", "-loginScreen", "-demoNow", "2026-12-09T09:12"]
+        app.launch()
+        wait(2.5)
+        shot("00-login")
+    }
+
     func test01MainScreens() {
         XCTAssertTrue(app.staticTexts["Ma"].waitForExistence(timeout: 15))
         wait(2.0)
@@ -91,7 +99,9 @@ final class ScreenshotTests: XCTestCase {
         tab("Több")
         shot("15-more")
         let debug = app.buttons["debugLink"]
-        if debug.waitForExistence(timeout: 3) { debug.tap(); wait(1.2); shot("16-debug") }
+        var tries = 0
+        while !(debug.exists && debug.isHittable) && tries < 6 { scroll(0.5); tries += 1 }
+        if debug.exists { debug.tap(); wait(1.2); shot("16-debug") }
     }
 
     func test02Wrapped() {
@@ -106,7 +116,7 @@ final class ScreenshotTests: XCTestCase {
                 .replacingOccurrences(of: "wrappedSlide.", with: "")
             let name = String(format: "w%02d-%@", i, kind.isEmpty ? "slide" : kind)
             if i > 1 { shot(name + "-mid") }
-            wait(3.2)
+            wait(5.0)   // the CI simulator runs animations late; let every slide settle
             shot(name)
             if kind == "summary" {
                 let scratch = app.otherElements["scratchSummary"]
@@ -128,8 +138,8 @@ final class ScreenshotTests: XCTestCase {
         tab("Több")
         let open = app.buttons["openSemesterWrapped"]
         if open.waitForExistence(timeout: 5) {
-            open.tap(); wait(3.0); shot("w-semester-01-intro")
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.62)).tap(); wait(3.0); shot("w-semester-02")
+            open.tap(); wait(5.0); shot("w-semester-01-intro")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.88, dy: 0.62)).tap(); wait(5.0); shot("w-semester-02")
         }
     }
 }

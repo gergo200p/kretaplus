@@ -206,7 +206,7 @@ private struct CountdownStrip: View {
                 countdown(days: b.days, label: b.label.lowercased(), color: SubjectPalette.hex(0x2EC4E6), angle: -3)
             }
             if let e = BreakCountdown.endOfYear(now: now, calendar: snapshot.calendar) {
-                countdown(days: e.days, label: "a tanév végéig", color: Theme.highlighter, angle: 2)
+                countdown(days: e.days, label: "tanév vége", color: Theme.highlighter, angle: 2)
             }
             Spacer()
         }
@@ -218,6 +218,8 @@ private struct CountdownStrip: View {
             Text("\(days)").font(KFont.condensed(26)).monospacedDigit()
             Text(days == 0 ? "ma: \(label)" : "nap — \(label)").font(.caption.weight(.semibold))
         }
+        .lineLimit(1)
+        .fixedSize()
         .foregroundStyle(Theme.ink)
         .padding(.horizontal, 10).padding(.vertical, 4)
         .background(color)

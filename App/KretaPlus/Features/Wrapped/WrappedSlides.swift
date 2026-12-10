@@ -152,7 +152,6 @@ struct LessonsSlide: View {
             CountUp(target: report.lessonsAttended, font: KFont.condensed(210), color: p.fg)
                 .offset(x: -8)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.trailing, -60)
             KineticText(text: slide.lines.joined(separator: "\n"), font: KFont.display(40), color: p.fg, delay: 0.9)
             Appear(delay: 2.1) { on in
                 Text(slide.footnotes.first ?? "")
@@ -335,11 +334,12 @@ struct StreakSlide: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Kicker(text: slide.kicker, p: p)
-            HStack(alignment: .lastTextBaseline, spacing: 10) {
-                CountUp(target: report.longestFiveStreak, font: KFont.condensed(220), color: p.accent, duration: 0.8, delay: 0.3)
-                KineticText(text: slide.lines.joined(separator: "\n"), font: KFont.display(30), color: p.fg, delay: 0.7)
-            }
-            .padding(.top, 10)
+            CountUp(target: report.longestFiveStreak, font: KFont.condensed(220), color: p.accent, duration: 0.8, delay: 0.3)
+                .offset(x: -6)
+                .padding(.top, 10)
+            KineticText(text: slide.lines.joined(separator: "\n"), font: KFont.display(34), color: p.fg, delay: 0.7)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.top, -14)
             // a row of circled fives
             let n = min(report.longestFiveStreak, 18)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(48), spacing: 6), count: 6), alignment: .leading, spacing: 6) {

@@ -76,6 +76,7 @@ final class AppModel {
             accounts = list
         }
         currentAccountId = Shared.defaults.string(forKey: currentKey) ?? accounts.first?.id
+        if ProcessInfo.processInfo.arguments.contains("-loginScreen") { phase = .login; return }   // UI tests
         if ProcessInfo.processInfo.arguments.contains("-demo") {
             startDemo()
             return

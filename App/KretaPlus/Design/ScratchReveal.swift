@@ -20,7 +20,9 @@ struct ScratchReveal<Content: View, Cover: View>: View {
     var body: some View {
         GeometryReader { geo in
             ZStack {
+                // While covered, keep overshooting ink (hand-drawn circles) inside the foil.
                 content
+                    .mask { Rectangle().padding(revealed ? -200 : -bleed) }
                 if !revealed {
                     cover
                         .padding(-bleed)
