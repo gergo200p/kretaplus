@@ -4,7 +4,28 @@ A native iOS client for the Hungarian KRÉTA school system, built to feel like a
 
 The design concept is **Füzetmixtape**: a school notebook crossed with a mixtape. It uses grid and lined paper, red-pen circled grades, correction tape for substitutions, highlighter for "now", washi tape and grain. See [DESIGN.md](DESIGN.md) and [MOTION.md](MOTION.md).
 
-<!-- SCREENSHOTS -->
+## Screenshots
+
+Demo mode, from the CI simulator run (full set on the [`screenshots`](../../tree/screenshots) branch).
+
+| <img src="docs/screenshots/01-today.jpg" width="190" alt="Ma"> | <img src="docs/screenshots/03-today-timetable.jpg" width="190" alt="Órarend"> | <img src="docs/screenshots/04-grades.jpg" width="190" alt="Jegyek"> | <img src="docs/screenshots/06-grade-detail.jpg" width="190" alt="Tantárgy + mi lenne, ha"> |
+|---|---|---|---|
+| Ma | Órarend | Jegyek | Tantárgy + mi lenne, ha |
+
+| <img src="docs/screenshots/08-tests.jpg" width="190" alt="Számonkérés-radar"> | <img src="docs/screenshots/10-homework.jpg" width="190" alt="Házi"> | <img src="docs/screenshots/11-absences.jpg" width="190" alt="Hiányzás"> | <img src="docs/screenshots/00-login.jpg" width="190" alt="Bejelentkezés"> |
+|---|---|---|---|
+| Számonkérés-radar | Házi | Hiányzás | Bejelentkezés |
+
+### Wrapped
+
+| <img src="docs/screenshots/w01-intro.jpg" width="190" alt="Év Wrapped intro"> | <img src="docs/screenshots/w02-lessons.jpg" width="190" alt="Órák"> | <img src="docs/screenshots/w04-mainCharacter.jpg" width="190" alt="Főszereplő"> | <img src="docs/screenshots/w07-streak.jpg" width="190" alt="Ötös-sorozat"> |
+|---|---|---|---|
+| Év Wrapped intro | Órák | Főszereplő | Ötös-sorozat |
+
+| <img src="docs/screenshots/w08-hellWeek.jpg" width="190" alt="Pokoli hét"> | <img src="docs/screenshots/w12-personality.jpg" width="190" alt="Személyiség"> | <img src="docs/screenshots/w13-summary-scratched.jpg" width="190" alt="Összegzés (kaparós)"> | <img src="docs/screenshots/w-semester-01-intro.jpg" width="190" alt="Félév Wrapped"> |
+|---|---|---|---|
+| Pokoli hét | Személyiség | Összegzés (kaparós) | Félév Wrapped |
+
 
 ## Repository layout
 
