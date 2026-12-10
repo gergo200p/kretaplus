@@ -89,8 +89,8 @@ Status legend: ✅ built · ⚠️ built with a limitation (explained) · ⏭️
 
 ## Install (sideload)
 
-1. Open the latest green run of the **CI** workflow on branch `claude/kreta-plus-spec-ws336k` (Actions tab).
-2. Download the artifact **`KretaPlus.ipa`**. GitHub delivers artifacts as a zip, so unzip it to get `KretaPlus.ipa`.
+1. Download the latest build as a plain `.ipa`: <https://github.com/gergo200p/kretaplus/releases/download/latest/KretaPlus.ipa> (every green CI run replaces it). On an iPhone, on-device signers such as Feather can import this URL directly.
+2. Alternatively, open the latest green **CI** run and download the artifact **`KretaPlus.ipa`**. GitHub delivers artifacts as a zip, and the iOS Files app sometimes fails to unzip it ("Bad message"). In that case use the release link above.
 3. Sideload it with a tool that re-signs it, such as AltStore, SideStore, Sideloadly or a signing service. The IPA is **unsigned** and contains the app and the widget extension (`PlugIns/KretaPlusWidgets.appex`).
 4. When re-signing:
    - Keep the App Group `group.hu.kretaplus.shared`, or replace it consistently in both the app and the extension. Widgets, the homework widget's check-off button, the Control Center control and Siri answers all read the shared snapshot through it.

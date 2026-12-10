@@ -38,6 +38,8 @@ jobs:
     name: KretaKit tests + unsigned IPA (macOS, Xcode 26)
     runs-on: ${{ vars.MACOS_RUNNER || 'macos-26-intel' }}
     needs: kretakit-linux
+    permissions:
+      contents: write   # publishes the IPA to the "latest" release
     defaults:
       run:
         shell: bash
@@ -87,6 +89,16 @@ jobs:
           name: KretaPlus.ipa
           path: KretaPlus.ipa
           if-no-files-found: error
+      # Artifacts download as a .zip that iOS Files can fail to open ("Bad message").
+      # A release asset is the plain .ipa: downloadable on a phone, or importable by URL.
+      - name: Publish KretaPlus.ipa to the "latest" release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest KretaPlus.ipa --prerelease --target "$GITHUB_SHA" \
+            --title "Kréta+ latest build" \
+            --notes "Unsigned build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Sideload it (see README → Install). Direct link: https://github.com/${GITHUB_REPOSITORY}/releases/download/latest/KretaPlus.ipa"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
