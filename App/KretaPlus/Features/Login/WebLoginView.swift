@@ -104,7 +104,7 @@ private struct KretaWebView: UIViewRepresentable {
             }
             // Only KRÉTA hosts inside the login sheet; anything else (help pages, links) opens in Safari.
             if let host = url.host?.lowercased(), url.scheme == "https", !(host == "e-kreta.hu" || host.hasSuffix(".e-kreta.hu")) {
-                UIApplication.shared.open(url)
+                UIApplication.shared.open(url, options: [:], completionHandler: nil)
                 return .cancel
             }
             return .allow
