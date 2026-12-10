@@ -3,7 +3,8 @@ import Foundation
 /// Talks to idp.e-kreta.hu: headless PKCE login and refresh-token grant.
 public struct IDPClient: Sendable {
     public static let base = URL(string: "https://idp.e-kreta.hu")!
-    public static let clientId = "kreta-ellenorzo-student-mobile-ios"
+    /// The Android client id: the one maintained open-source clients (Firka, KRETEN) use with this redirect URI.
+    public static let clientId = "kreta-ellenorzo-student-mobile-android"
     public static let redirectURI = "https://mobil.e-kreta.hu/ellenorzo-student/prod/oauthredirect"
     public static let scope = "openid email offline_access kreta-ellenorzo-webapi.public kreta-eugyintezes-webapi.public kreta-fileservice-webapi.public kreta-mobile-global-webapi.public kreta-dkt-webapi.public kreta-ier-webapi.public"
     public static let appUserAgent = "eKretaStudent/264745 CFNetwork/1494.0.7 Darwin/23.4.0"
@@ -71,9 +72,13 @@ public struct IDPClient: Sendable {
         switch posted.status {
         case 200, 302, 303:
             if posted.status == 200, Self.looksLikeRejectedLogin(posted.text) { throw AuthError.invalidCredentials }
-            if let loc = posted.header("Location"), loc.lowercased().contains("account/login") { throw AuthError.invalidCredentials }
+            // Bounced back to the login page without an error message: the form flow itself failed
+            // (cookies, anti-forgery, a changed page) — that is not proof of a wrong password.
+            if let loc = posted.header("Location"), loc.lowercased().contains("account/login") {
+                throw AuthError.protocolError("a KRÉTA visszadobott a bejelentkező oldalra")
+            }
         case 400, 401, 403:
-            throw AuthError.invalidCredentials
+            throw AuthError.protocolError("a bejelentkező űrlapot elutasította (\(posted.status))")
         case 429:
             throw AuthError.server(429, "túl sok próbálkozás")
         default:
@@ -85,15 +90,49 @@ public struct IDPClient: Sendable {
         guard let location = cb.header("Location") ?? (cb.url?.absoluteString.contains("code=") == true ? cb.url?.absoluteString : nil) else {
             throw AuthError.protocolError("nincs átirányítás a kódhoz (\(cb.status))")
         }
-        if location.lowercased().contains("account/login") { throw AuthError.invalidCredentials }
+        if location.lowercased().contains("account/login") { throw AuthError.protocolError("nem jött létre KRÉTA munkamenet") }
         guard let code = Self.extractCode(location) else { throw AuthError.protocolError("nincs code az átirányításban") }
 
         // 4. Exchange
-        let body: [(String, String)] = [("code", code), ("code_verifier", pkce.verifier), ("redirect_uri", Self.redirectURI),
+        return try await exchange(code: code, verifier: pkce.verifier)
+    }
+
+    /// Authorization-code exchange (shared by the headless login and the in-app KRÉTA page).
+    public func exchange(code: String, verifier: String) async throws -> TokenSet {
+        let body: [(String, String)] = [("code", code), ("code_verifier", verifier), ("redirect_uri", Self.redirectURI),
                                         ("client_id", Self.clientId), ("grant_type", "authorization_code")]
         let tok = try await send(.form(Self.base.appendingPathComponent("connect/token"), fields: body,
                                        headers: ["User-Agent": Self.appUserAgent, "Accept": "*/*"]))
         return try parseTokenResponse(tok, previousRefresh: nil)
+    }
+
+    /// KRÉTA's own hosted login page (what current clients show in a web view). After login the IdP
+    /// redirects to `redirectURI?code=…&state=…`, which the app intercepts and passes to `exchange`.
+    public static func webLoginURL(pkce: PKCE, state: String, nonce: String, username: String?, instituteCode: String?) -> URL {
+        var query = authorizeQuery(pkce: pkce, state: state, nonce: nonce)
+        if let u = username?.trimmingCharacters(in: .whitespaces), !u.isEmpty { query.append(("login_hint", u)) }
+        if let i = instituteCode?.trimmingCharacters(in: .whitespaces).lowercased(), InstituteDirectory.isValidCode(i) {
+            query.append(("institute_code", i))
+        }
+        let ret = "/connect/authorize/callback?" + FormEncoding.encode(query)
+        var c = URLComponents(url: base.appendingPathComponent("Account/Login"), resolvingAgainstBaseURL: false)!
+        c.percentEncodedQuery = "ReturnUrl=" + FormEncoding.escape(ret)
+        return c.url!
+    }
+
+    /// The authorization code from the redirect, only if it is our redirect URI with the expected state.
+    public static func code(fromRedirect url: URL, expectedState: String) -> String? {
+        guard let expected = URL(string: redirectURI), url.scheme == expected.scheme, url.host == expected.host,
+              url.path == expected.path, let q = url.query else { return nil }
+        let pairs = FormEncoding.decode(q)
+        guard pairs["error"] == nil, pairs["state"] == expectedState, let code = pairs["code"], !code.isEmpty else { return nil }
+        return code
+    }
+
+    /// True for any navigation to our redirect URI (success or error), so the web view can stop there.
+    public static func isRedirect(_ url: URL) -> Bool {
+        guard let expected = URL(string: redirectURI) else { return false }
+        return url.host == expected.host && url.path == expected.path
     }
 
     /// Refresh-token grant. Throws `.refreshRejected` on invalid_grant / 400 / 401.

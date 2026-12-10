@@ -31,6 +31,14 @@ public actor AuthManager {
         await log.add(.auth, "Bejelentkezés sikeres", "intézmény: \(c.instituteCode)")
     }
 
+    /// Login finished on KRÉTA's own page: there is no password to keep, so only the institute
+    /// and user name are stored (an empty password means "no silent re-login possible").
+    public func signIn(tokens: TokenSet, instituteCode: String, username: String) async throws {
+        try store.saveCredentials(Credentials(instituteCode: instituteCode, username: username, password: ""), account: accountId)
+        try persist(tokens)
+        await log.add(.auth, "Bejelentkezés sikeres (KRÉTA oldal)", "intézmény: \(instituteCode)")
+    }
+
     public func signOut() {
         try? store.deleteAll(account: accountId)
         cached = nil
@@ -85,6 +93,10 @@ public actor AuthManager {
             await log.add(.auth, "Nincs token — bejelentkezés a mentett adatokkal")
         }
 
+        guard !creds.password.isEmpty else {
+            await log.add(.warning, "Nincs mentett jelszó a csendes újrabejelentkezéshez", "Belépés a KRÉTA oldalán kell.")
+            throw AuthError.interactiveLoginRequired("lejárt a munkamenet")
+        }
         do {
             let fresh = try await idp.login(creds)
             try persist(fresh)
@@ -95,6 +107,10 @@ public actor AuthManager {
             cached = nil
             await log.add(.warning, "A jelszót elutasította a KRÉTA", "Új bejelentkezés kell.")
             throw AuthError.invalidCredentials
+        } catch let e as AuthError where e.isRecoverableByRelogin {
+            // The background login flow itself broke (KRÉTA changed something): ask for the hosted page.
+            await log.add(.warning, "Csendes újrabejelentkezés nem sikerült", e.description)
+            throw AuthError.interactiveLoginRequired(e.description)
         }
     }
 }

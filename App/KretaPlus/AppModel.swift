@@ -135,7 +135,29 @@ final class AppModel {
         let id = AccountInfo.id(instituteCode: creds.instituteCode, username: creds.username)
         let auth = AuthManager(accountId: id, store: store, idp: IDPClient(transport: transport))
         try await auth.signIn(creds)
-        let info = AccountInfo(id: id, displayName: creds.username, instituteCode: institute.code, schoolName: institute.name, isDemo: false)
+        await finishSignIn(id: id, username: creds.username, institute: institute)
+    }
+
+    /// Login finished on KRÉTA's own page (WebLoginView): exchange the code, store the tokens.
+    /// No password is kept, so when the refresh token dies the user logs in on the page again.
+    func completeWebLogin(institute: Institute, typedUsername: String, code: String, pkce: PKCE) async throws {
+        let idp = IDPClient(transport: transport)
+        let tokens = try await idp.exchange(code: code, verifier: pkce.verifier)
+        let typed = typedUsername.trimmingCharacters(in: .whitespaces)
+        let username = tokens.kretaUserName ?? (typed.isEmpty ? "fiók" : typed)
+        var inst = institute
+        if let fromToken = tokens.kretaInstituteCode, fromToken != inst.code {
+            await DebugLog.shared.add(.auth, "Intézmény a tokenből", "\(inst.code) → \(fromToken)")
+            inst = Institute(code: fromToken, name: inst.name == inst.code ? fromToken : inst.name, city: inst.city)
+        }
+        let id = AccountInfo.id(instituteCode: inst.code, username: username)
+        let auth = AuthManager(accountId: id, store: store, idp: idp)
+        try await auth.signIn(tokens: tokens, instituteCode: inst.code, username: username)
+        await finishSignIn(id: id, username: username, institute: inst)
+    }
+
+    private func finishSignIn(id: String, username: String, institute: Institute) async {
+        let info = AccountInfo(id: id, displayName: username, instituteCode: institute.code, schoolName: institute.name, isDemo: false)
         accounts.removeAll { $0.id == id }
         accounts.append(info)
         currentAccountId = id

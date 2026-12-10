@@ -35,6 +35,7 @@ final class FakeKreta: HTTPTransport, @unchecked Sendable {
     var failRefreshWith: Int? = nil          // force HTTP status on refresh
     var refreshNetworkError = false
     var apiReturns401Once = false
+    var loginReturnsLoginPageRedirect = false
 
     // counters
     var loginPosts = 0
@@ -72,6 +73,7 @@ final class FakeKreta: HTTPTransport, @unchecked Sendable {
             case ("POST", "/account/login"):
                 loginPosts += 1
                 lastLoginForm = form
+                if loginReturnsLoginPageRedirect { return HTTPResponse(status: 302, headers: ["Location": "/Account/Login?ReturnUrl=x"]) }
                 guard form["__RequestVerificationToken"] == "CfDJ8FAKE-anti-forgery_token123" else { return HTTPResponse(status: 400) }
                 if form["UserName"] == username && form["Password"] == password && form["InstituteCode"] == institute {
                     loggedInSession = true

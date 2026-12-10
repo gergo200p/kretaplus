@@ -17,6 +17,8 @@ struct LoginView: View {
     @State private var password = ""
     @State private var busy = false
     @State private var error: String?
+    @State private var showWebLogin = false
+    @State private var showDebug = false
     @FocusState private var focus: Field?
     enum Field { case search, user, pass, code }
 
@@ -27,12 +29,26 @@ struct LoginView: View {
                     header
                     if selected == nil { schoolPicker } else { credentialsForm }
                     if !isReauth { demoButton }
+                    debugLink
                 }
                 .padding(.bottom, 60)
             }
             .scrollDismissesKeyboard(.interactively)
         }
         .task { await loadSchools() }
+        .sheet(isPresented: $showWebLogin) {
+            if let selected {
+                WebLoginView(institute: selected, username: username) { code, pkce in
+                    Task { await webSubmit(code: code, pkce: pkce) }
+                }
+            }
+        }
+        .sheet(isPresented: $showDebug) {
+            NavigationStack {
+                DebugView()
+                    .toolbar { ToolbarItem(placement: .confirmationAction) { Button("Kész") { showDebug = false } } }
+            }
+        }
         .onAppear {
             if let p = prefill {
                 username = p.username
@@ -44,10 +60,13 @@ struct LoginView: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 6) {
             Text(isReauth ? "A KRÉTA kidobott" : "e-napló, csak szebben").marginNote(Theme.redPen)
-            Text(isReauth ? "Jelszó kell." : "Kréta+")
+            Text(isReauth ? (webAccount ? "Lépj be újra." : "Jelszó kell.") : "Kréta+")
                 .font(KFont.condensed(isReauth ? 64 : 96))
                 .foregroundStyle(Theme.paper)
-            if isReauth {
+            if isReauth && webAccount {
+                Text("Lejárt a KRÉTA munkamenet. Lépj be újra a KRÉTA saját oldalán, és megy tovább a szinkron.")
+                    .font(.subheadline).foregroundStyle(Theme.paper.opacity(0.75))
+            } else if isReauth {
                 Text("A mentett jelszavadat a KRÉTA már nem fogadja el — valószínűleg megváltoztattad. Írd be az újat, és megy tovább a szinkron.")
                     .font(.subheadline).foregroundStyle(Theme.paper.opacity(0.75))
             }
@@ -127,6 +146,17 @@ struct LoginView: View {
                 .shadow(color: .black.opacity(0.5), radius: 0, x: 0, y: 3)
             }
             .disabled(busy || username.isEmpty || password.isEmpty)
+            Button { error = nil; showWebLogin = true } label: {
+                VStack(spacing: 2) {
+                    Text("Belépés a KRÉTA saját oldalán").font(.headline)
+                    Text("ha a fenti nem megy — itt a KRÉTA kéri a jelszót, nem mi").font(.caption2)
+                }
+                .frame(maxWidth: .infinity).padding(.vertical, 10)
+                .foregroundStyle(Theme.paper)
+                .overlay(RoundedRectangle(cornerRadius: 3).stroke(Theme.highlighter, lineWidth: 1.5))
+            }
+            .disabled(busy)
+            .accessibilityIdentifier("webLoginButton")
             Text("A jelszavad csak ennek az iPhone-nak a kulcskarikájában (Keychain) van. Arra kell, hogy ha a KRÉTA egyszer kidob, a Kréta+ csendben vissza tudjon lépni helyetted.")
                 .font(.footnote).foregroundStyle(Theme.paper.opacity(0.6)).padding(.top, 6)
         }
@@ -173,9 +203,36 @@ struct LoginView: View {
             password = ""
             if isReauth { dismiss() }
         } catch AuthError.invalidCredentials {
-            error = "Hibás felhasználónév vagy jelszó. (A KRÉTA ezt mondta, nem mi.)"
+            error = "A KRÉTA szerint hibás a felhasználónév vagy a jelszó. Ha biztosan jó, próbáld a „Belépés a KRÉTA saját oldalán” gombot."
         } catch {
-            self.error = "Nem sikerült: \(error). A részletek a Hibakereső naplóban."
+            await DebugLog.shared.add(.warning, "Háttér-bejelentkezés sikertelen", "\(error)")
+            self.error = "A háttérben nem sikerült belépni (\(error)). Lépj be a KRÉTA saját oldalán — lent a gomb."
         }
+    }
+
+    private func webSubmit(code: String, pkce: PKCE) async {
+        guard let selected else { return }
+        busy = true; error = nil
+        defer { busy = false }
+        do {
+            try await model.completeWebLogin(institute: selected, typedUsername: username, code: code, pkce: pkce)
+            password = ""
+            if isReauth { dismiss() }
+        } catch {
+            await DebugLog.shared.add(.warning, "KRÉTA oldali belépés: tokencsere sikertelen", "\(error)")
+            self.error = "A KRÉTA oldalán sikerült, de a belépés befejezése nem (\(error)). A részletek a Hibakereső naplóban."
+        }
+    }
+
+    /// An account that logged in on KRÉTA's page has no stored password.
+    private var webAccount: Bool { prefill.map { $0.password.isEmpty } ?? false }
+
+    private var debugLink: some View {
+        Button { showDebug = true } label: {
+            Label("Hibakereső napló", systemImage: "ladybug").font(.footnote)
+        }
+        .tint(Theme.pencil)
+        .padding(.leading, Theme.contentX).padding(.top, 28)
+        .accessibilityIdentifier("loginDebugLink")
     }
 }

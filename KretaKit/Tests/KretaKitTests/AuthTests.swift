@@ -188,10 +188,96 @@ final class AuthTests: XCTestCase {
         let path = IDPClient.callbackPath(pkce: p, state: "s", nonce: "n")
         XCTAssertTrue(path.hasPrefix("/connect/authorize/callback?"))
         let q = FormEncoding.decode(String(path.split(separator: "?")[1]))
-        XCTAssertEqual(q["client_id"], "kreta-ellenorzo-student-mobile-ios")
+        XCTAssertEqual(q["client_id"], "kreta-ellenorzo-student-mobile-android")
         XCTAssertEqual(q["code_challenge"], "HByZRRnPGb-Ko_wTI7ibIba1HQ6lor0ws4bcgReuYSQ")
         XCTAssertEqual(q["code_challenge_method"], "S256")
         XCTAssertEqual(q["redirect_uri"], IDPClient.redirectURI)
         XCTAssertTrue(q["scope"]!.contains("offline_access"))
+    }
+
+    // MARK: Login on KRÉTA's own page (web view)
+
+    func testWebLoginURLWrapsAuthorizeRequestInHostedLoginPage() throws {
+        let p = PKCE(verifier: "DSpuqj_HhDX4wzQIbtn8lr8NLE5wEi1iVLMtMK0jY6c")
+        let url = IDPClient.webLoginURL(pkce: p, state: "st", nonce: "no", username: " 7234 ", instituteCode: "Pelda-Iskola")
+        XCTAssertEqual(url.host, "idp.e-kreta.hu")
+        XCTAssertEqual(url.path, "/Account/Login")
+        let outer = FormEncoding.decode(url.query ?? "")
+        let ret = try XCTUnwrap(outer["ReturnUrl"])
+        XCTAssertTrue(ret.hasPrefix("/connect/authorize/callback?"))
+        let q = FormEncoding.decode(String(ret.split(separator: "?", maxSplits: 1)[1]))
+        XCTAssertEqual(q["client_id"], IDPClient.clientId)
+        XCTAssertEqual(q["state"], "st")
+        XCTAssertEqual(q["code_challenge"], p.challenge)
+        XCTAssertEqual(q["login_hint"], "7234")
+        XCTAssertEqual(q["institute_code"], "pelda-iskola")
+        let bare = IDPClient.webLoginURL(pkce: p, state: "st", nonce: "no", username: nil, instituteCode: "not a code!")
+        let bq = FormEncoding.decode(String(FormEncoding.decode(bare.query ?? "")["ReturnUrl"]!.split(separator: "?", maxSplits: 1)[1]))
+        XCTAssertNil(bq["login_hint"])
+        XCTAssertNil(bq["institute_code"])
+    }
+
+    func testWebLoginRedirectIsAcceptedOnlyWithMatchingState() {
+        let ok = URL(string: "\(IDPClient.redirectURI)?code=ABC%2B1&scope=openid&state=st")!
+        XCTAssertTrue(IDPClient.isRedirect(ok))
+        XCTAssertEqual(IDPClient.code(fromRedirect: ok, expectedState: "st"), "ABC+1")
+        XCTAssertNil(IDPClient.code(fromRedirect: ok, expectedState: "other"), "a foreign state must be ignored")
+        let err = URL(string: "\(IDPClient.redirectURI)?error=access_denied&state=st")!
+        XCTAssertTrue(IDPClient.isRedirect(err))
+        XCTAssertNil(IDPClient.code(fromRedirect: err, expectedState: "st"))
+        let evil = URL(string: "https://evil.example/ellenorzo-student/prod/oauthredirect?code=X&state=st")!
+        XCTAssertFalse(IDPClient.isRedirect(evil))
+        XCTAssertNil(IDPClient.code(fromRedirect: evil, expectedState: "st"))
+    }
+
+    func testWebLoginCodeExchangeStoresTokensWithoutPassword() async throws {
+        let h = Harness()
+        let idp = IDPClient(transport: h.server, log: DebugLog())
+        let tokens = try await idp.exchange(code: "AUTHCODE", verifier: "test-verifier-0123456789-abcdefghijklmnop")
+        try await h.auth.signIn(tokens: tokens, instituteCode: "demo-iskola", username: "72345678901")
+        XCTAssertEqual(h.server.loginPosts, 0, "no password form is posted")
+        XCTAssertEqual(try h.store.loadCredentials(account: "acc")?.password, "")
+        let t = try await h.auth.accessToken()
+        XCTAssertEqual(t, "access-1")
+        // Refresh still works while the refresh token is valid.
+        h.clock.advance(4000)
+        let t2 = try await h.auth.accessToken()
+        XCTAssertEqual(t2, "access-2")
+    }
+
+    func testWebLoginWithDeadRefreshAsksForInteractiveLogin() async throws {
+        let h = Harness()
+        let idp = IDPClient(transport: h.server, log: DebugLog())
+        let tokens = try await idp.exchange(code: "AUTHCODE", verifier: "v")
+        try await h.auth.signIn(tokens: tokens, instituteCode: "demo-iskola", username: "72345678901")
+        h.clock.advance(4000)
+        h.server.validRefreshTokens.removeAll()
+        do { _ = try await h.auth.accessToken(); XCTFail("should throw") } catch let e as AuthError {
+            guard case .interactiveLoginRequired = e else { return XCTFail("expected interactiveLoginRequired, got \(e)") }
+        }
+        XCTAssertEqual(h.server.loginPosts, 0, "an empty password is never posted")
+    }
+
+    func testBrokenBackgroundLoginIsNotReportedAsWrongPassword() async throws {
+        let h = Harness()
+        h.server.loginReturnsLoginPageRedirect = true
+        do { try await h.auth.signIn(h.creds); XCTFail("should throw") } catch let e as AuthError {
+            XCTAssertNotEqual(e, .invalidCredentials, "only KRÉTA's own rejection may say wrong password")
+            guard case .protocolError = e else { return XCTFail("expected protocolError, got \(e)") }
+        }
+        XCTAssertNil(try h.store.loadCredentials(account: "acc"))
+    }
+
+    func testJWTClaimsLabelTheAccount() {
+        func b64(_ s: String) -> String {
+            Data(s.utf8).base64EncodedString().replacingOccurrences(of: "+", with: "-").replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "=", with: "")
+        }
+        let jwt = b64(#"{"alg":"none"}"#) + "." + b64(#"{"kreta:user_name":"72345678901","kreta:institute_code":"Pelda-Iskola"}"#) + ".sig"
+        let t = TokenSet(accessToken: jwt, refreshToken: "r", idToken: nil, expiresAt: Date(), obtainedAt: Date())
+        XCTAssertEqual(t.kretaUserName, "72345678901")
+        XCTAssertEqual(t.kretaInstituteCode, "pelda-iskola")
+        let opaque = TokenSet(accessToken: "access-1", refreshToken: "r", idToken: nil, expiresAt: Date(), obtainedAt: Date())
+        XCTAssertNil(opaque.kretaUserName)
+        XCTAssertNil(opaque.kretaInstituteCode)
     }
 }

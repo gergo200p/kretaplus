@@ -37,6 +37,8 @@ public enum AuthError: Error, Equatable, Sendable, CustomStringConvertible {
     case network(String)
     case server(Int, String)
     case protocolError(String)
+    /// The background login could not finish (not a rejected password): the user has to log in on KRÉTA's own page.
+    case interactiveLoginRequired(String)
 
     public var description: String {
         switch self {
@@ -46,6 +48,7 @@ public enum AuthError: Error, Equatable, Sendable, CustomStringConvertible {
         case .network(let m): return "Hálózati hiba: \(m)"
         case .server(let c, let m): return "A KRÉTA szerver hibát adott (\(c)): \(m)"
         case .protocolError(let m): return "Váratlan válasz a KRÉTA-tól: \(m)"
+        case .interactiveLoginRequired(let m): return "Újra be kell lépni a KRÉTA oldalán (\(m))."
         }
     }
 

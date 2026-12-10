@@ -140,6 +140,7 @@ public actor SyncEngine {
         status.lastError = message
         Task { await log.add(.warning, "Szinkron sikertelen", message) }
         if auth == .invalidCredentials || auth == .noCredentials { return (snapshot, .needsLogin) }
+        if case .interactiveLoginRequired? = auth { return (snapshot, .needsLogin) }
         return (snapshot, .failed(message))
     }
 
