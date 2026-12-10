@@ -73,20 +73,22 @@ private struct RadarStrip: View {
                         Text(d == 0 ? "ma" : "+\(d)").font(.caption2.monospacedDigit()).foregroundStyle(Theme.pencil).offset(x: x - 4, y: 40)
                     }
                 }
-                ForEach(Array(tests.filter { KretaDate.daysBetween(now, $0.date) < days }.enumerated()), id: \.element.id) { i, t in
-                    let d = KretaDate.daysBetween(now, t.date)
+                // Same-day tests stack upwards as dots; names live in the list below (no colliding labels).
+                let byDay = Dictionary(grouping: tests.filter { (0..<days).contains(KretaDate.daysBetween(now, $0.date)) },
+                                       by: { KretaDate.daysBetween(now, $0.date) })
+                ForEach(byDay.keys.sorted(), id: \.self) { d in
                     let x = w * CGFloat(d) / CGFloat(days - 1)
-                    VStack(spacing: 2) {
+                    ForEach(Array((byDay[d] ?? []).enumerated()), id: \.element.id) { i, t in
                         Circle().fill(SubjectPalette.color(t.subject.key)).frame(width: 14, height: 14)
                             .overlay(Circle().stroke(Theme.ink, lineWidth: 2))
-                        Text(String(t.subject.name.prefix(3))).font(KFont.note(10)).foregroundStyle(Theme.paper)
+                            .offset(x: x - 7, y: 23 - CGFloat(i) * 12)
                     }
-                    .offset(x: x - 7, y: 23 - CGFloat(i % 2) * 22)
                 }
             }
             .padding(.leading, Theme.contentX)
         }
         .frame(height: 64)
+        .padding(.top, 8)
         .accessibilityHidden(true)
     }
 }

@@ -218,7 +218,6 @@ struct PaperSlip: ViewModifier {
             .environment(\.colorScheme, .light)
             .rotationEffect(placed ? slipAngle(id, range: tilt) : slipAngle(id, range: tilt * 2.5))
             .offset(y: placed ? 0 : -14)
-            .opacity(placed ? 1 : 0)
             .onAppear {
                 if reduceMotion { placed = true } else { withAnimation(.spring(response: 0.42, dampingFraction: 0.72)) { placed = true } }
             }

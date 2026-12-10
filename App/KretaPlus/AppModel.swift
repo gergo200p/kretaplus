@@ -158,9 +158,15 @@ final class AppModel {
 
     // MARK: Sync
 
+    private var lastSyncReason: String?
+    private var lastSyncStart: Date?
+
     /// Called on launch, on every foreground and on pull-to-refresh.
     func sync(reason: String) async {
         guard let id = currentAccountId, !syncing else { return }
+        // Launch and the first "became active" arrive together; one sync is enough.
+        if reason == lastSyncReason, let t = lastSyncStart, Date().timeIntervalSince(t) < 10 { return }
+        lastSyncReason = reason; lastSyncStart = Date()
         syncing = true
         defer { syncing = false }
         await DebugLog.shared.add(.sync, "Szinkron kérés: \(reason)")

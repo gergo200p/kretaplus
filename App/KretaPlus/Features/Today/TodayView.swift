@@ -256,7 +256,7 @@ struct RevealableGradeSlip: View {
                     ScratchReveal(lineWidth: 30, bleed: 8, onReveal: { model.reveal(grade.id) }) {
                         CircledGrade(text: gradeText(grade), size: 44, seed: grade.id.count, animate: true)
                     } cover: {
-                        FoilCover(hint: "kaparj", color: color.opacity(0.9))
+                        FoilCover(hint: "kaparj", color: color)
                     }
                     .frame(width: 72, height: 66)
                     .accessibilityIdentifier("scratchGrade")

@@ -157,7 +157,10 @@ struct LoginView: View {
             institutes = list
             Shared.files.save(list, as: "institutes.json")
         } catch {
-            if institutes.isEmpty { schoolError = "Az iskolalista nem töltött be (\(error.localizedDescription))." }
+            if institutes.isEmpty {
+                schoolError = "Az iskolalista most nem érhető el."
+                await DebugLog.shared.add(.warning, "Iskolalista: \(error)")
+            }
         }
     }
 

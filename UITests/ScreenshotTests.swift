@@ -92,7 +92,7 @@ final class ScreenshotTests: XCTestCase {
             picker.buttons["Hiányzás"].tap(); wait(1.0); shot("11-absences")
             picker.buttons["Üzenetek"].tap(); wait(1.0); shot("12-messages")
             let msg = app.buttons["messageRow"].firstMatch
-            if msg.waitForExistence(timeout: 3) { msg.tap(); wait(1.2); shot("13-message-detail"); back() }
+            if msg.waitForExistence(timeout: 3) { msg.tap(); wait(2.0); shot("13-message-detail"); back() }
             picker.buttons["Feljegyzés"].tap(); wait(1.0); shot("14-notes")
         }
 
