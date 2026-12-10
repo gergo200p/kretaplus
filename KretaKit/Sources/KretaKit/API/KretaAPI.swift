@@ -19,7 +19,9 @@ public enum APIError: Error, CustomStringConvertible, Sendable {
 public struct KretaAPI: Sendable {
     public static let apiKey = "21ff6c25-d1da-4a68-a811-c881a6057463"
     public static let globalApiKey = "7856d350-1fda-45f5-822d-e1a2f3f1acf0"
-    public static let instituteListURL = URL(string: "https://kretaglobalmobileapi2.ekreta.hu/api/v3/Institute")!
+    /// Public school directory used by current clients (no API key). The older mobile-API list is a fallback.
+    public static let instituteListURL = URL(string: "https://kretaglobalapi.e-kreta.hu/intezmenyek/kreta/publikus")!
+    public static let legacyInstituteListURL = URL(string: "https://kretaglobalmobileapi2.ekreta.hu/api/v3/Institute")!
     public static let messagesBase = URL(string: "https://eugyintezes.e-kreta.hu/api/v1/")!
 
     let auth: AuthManager
@@ -149,16 +151,59 @@ public struct InstituteDirectory: Sendable {
     public init(transport: HTTPTransport, log: DebugLog = .shared) { self.transport = transport; self.log = log }
 
     public func fetchAll() async throws -> [Institute] {
-        let req = HTTPRequest(url: KretaAPI.instituteListURL, headers: ["apiKey": KretaAPI.globalApiKey, "User-Agent": IDPClient.appUserAgent])
-        let t0 = Date()
-        let r: HTTPResponse
-        do { r = try await transport.send(req) } catch {
-            await log.logExchange(req, nil, error: error, duration: Date().timeIntervalSince(t0)); throw AuthError.network("\(error)")
+        var lastError: Error = APIError.http(0, "Institute")
+        let sources: [(URL, [String: String])] = [
+            (KretaAPI.instituteListURL, ["Accept": "application/json"]),
+            (KretaAPI.legacyInstituteListURL, ["apiKey": KretaAPI.globalApiKey, "User-Agent": IDPClient.appUserAgent]),
+        ]
+        for (url, headers) in sources {
+            let req = HTTPRequest(url: url, headers: headers)
+            let t0 = Date()
+            do {
+                let r = try await transport.send(req)
+                await log.logExchange(req, HTTPResponse(status: r.status, headers: r.headers, body: r.body.prefix(1500), url: r.url),
+                                      error: nil, duration: Date().timeIntervalSince(t0))
+                guard r.status == 200 else { lastError = APIError.http(r.status, "Institute"); continue }
+                let list = Self.parse(r.body)
+                if !list.isEmpty { return list }
+                lastError = APIError.http(r.status, "Institute (üres lista)")
+            } catch {
+                await log.logExchange(req, nil, error: error, duration: Date().timeIntervalSince(t0))
+                lastError = AuthError.network("\(error)")
+            }
         }
-        await log.logExchange(req, HTTPResponse(status: r.status, headers: r.headers, body: r.body.prefix(1500), url: r.url),
-                              error: nil, duration: Date().timeIntervalSince(t0))
-        guard r.status == 200 else { throw APIError.http(r.status, "Institute") }
-        return try JSONDecoder().decode([InstituteDTO].self, from: r.body).compactMap { $0.toModel() }
+        throw lastError
+    }
+
+    /// Tolerant decoding: a bare array or one wrapped in `institutes`/`items`, camelCase or PascalCase keys.
+    /// Codes must be a single DNS label, because they become `{code}.e-kreta.hu`.
+    public static func parse(_ data: Data) -> [Institute] {
+        guard let json = try? JSONSerialization.jsonObject(with: data) else { return [] }
+        var rows: [Any] = []
+        if let a = json as? [Any] { rows = a }
+        else if let d = json as? [String: Any] {
+            rows = (d["institutes"] ?? d["Institutes"] ?? d["items"] ?? d["Items"] ?? d["data"]) as? [Any] ?? []
+        }
+        func str(_ row: [String: Any], _ keys: [String]) -> String? {
+            for k in keys { if let v = row[k] as? String, !v.isEmpty { return v } }
+            return nil
+        }
+        var seen = Set<String>()
+        var out: [Institute] = []
+        for case let row as [String: Any] in rows {
+            guard let raw = str(row, ["instituteCode", "InstituteCode", "code", "Code", "azonosito", "Azonosito"]) else { continue }
+            let code = raw.trimmingCharacters(in: .whitespaces).lowercased()
+            guard isValidCode(code), seen.insert(code).inserted else { continue }
+            out.append(Institute(code: code, name: str(row, ["name", "Name", "nev", "Nev"]) ?? code,
+                                 city: str(row, ["city", "City", "varos", "Varos"]) ?? ""))
+        }
+        return out.sorted { $0.name.localizedCompare($1.name) == .orderedAscending }
+    }
+
+    public static func isValidCode(_ code: String) -> Bool {
+        let allowed = Set("abcdefghijklmnopqrstuvwxyz0123456789-")
+        return !code.isEmpty && code.count <= 63 && code.allSatisfy { allowed.contains($0) }
+            && code.first != "-" && code.last != "-"
     }
 
     /// Diacritic- and case-insensitive search over name, city and code; every word must match.

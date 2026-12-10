@@ -100,6 +100,14 @@ final class DecodingTests: XCTestCase {
         XCTAssertEqual(InstituteDirectory.search("kepzelt gimi", in: inst).count, 0)
         XCTAssertEqual(InstituteDirectory.search("képzelt", in: inst).first?.code, "demo-iskola")
         XCTAssertEqual(InstituteDirectory.search("GYOR", in: inst).first?.code, "pelda-szakgimi")
+        // The public directory's shape varies between clients' observations: accept both.
+        let pascal = Data(#"{"institutes":[{"InstituteCode":"Pelda-Iskola","Name":"Példa Iskola","City":"Győr"},{"InstituteCode":"x.evil.com/","Name":"Rossz"}]}"#.utf8)
+        let parsed = InstituteDirectory.parse(pascal)
+        XCTAssertEqual(parsed.map(\.code), ["pelda-iskola"])
+        XCTAssertEqual(parsed.first?.city, "Győr")
+        let plain = Data(#"[{"instituteCode":"demo-iskola","name":"Demó","city":"Budapest"},{"instituteCode":"demo-iskola","name":"Dupla"}]"#.utf8)
+        XCTAssertEqual(InstituteDirectory.parse(plain).count, 1)
+        XCTAssertTrue(InstituteDirectory.parse(Data("<html>".utf8)).isEmpty)
     }
 
     func testDateParsing() {
