@@ -201,11 +201,10 @@ struct TestDetailView: View {
         .onChange(of: photos) { _, items in Task { await importPhotos(items) } }
     }
 
-    private var revisionDone: Set<String> { Set(revisionDoneRaw.split(separator: "|").map(String.init)) }
+    private var revisionDone: Set<String> { StudyAgenda.doneSet(revisionDoneRaw) }
     private func toggle(_ id: String) {
-        var s = revisionDone
-        if s.contains(id) { s.remove(id) } else { s.insert(id); Haptics.shared.tick() }
-        revisionDoneRaw = s.sorted().joined(separator: "|")
+        if !revisionDone.contains(id) { Haptics.shared.tick() }
+        revisionDoneRaw = StudyAgenda.toggled(id, in: revisionDoneRaw)
     }
 
     private var dir: URL {

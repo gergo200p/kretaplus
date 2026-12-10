@@ -48,6 +48,43 @@ final class LogicTests: XCTestCase {
         XCTAssertTrue(RevisionPlanner.plan(for: test, now: KretaDate.make(2026, 12, 8, 7, 0)).isEmpty)
     }
 
+    func testRevisionPlanStaysTheSameFromDayToDay() {
+        let subj = Subject(id: "m", name: "Matematika", category: "matematika")
+        let announced = KretaDate.make(2026, 12, 5, 9, 0)
+        let test = AnnouncedTest(id: "t", date: KretaDate.make(2026, 12, 9), announcedAt: announced, subject: subj, topic: "Törtek",
+                                 mode: "Témazáró dolgozat", teacher: "T", lessonNumber: 2)
+        let first = RevisionPlanner.plan(for: test, now: announced)
+        let later = RevisionPlanner.plan(for: test, now: KretaDate.make(2026, 12, 7, 15, 0))
+        XCTAssertEqual(first.count, 4, "four days between announcement and test")
+        XCTAssertEqual(first, later, "two days later the plan is unchanged")
+        XCTAssertTrue(first[0].task.hasPrefix("Füzet átfutása"), "day 1 is the notebook pass")
+        XCTAssertTrue(first.last!.task.hasPrefix("Gyors ismétlés"), "the day before is the quick review")
+    }
+
+    func testStudyAgendaShowsTodayMissedAndTomorrow() {
+        let subj = Subject(id: "m", name: "Matematika", category: "matematika")
+        let hist = Subject(id: "h", name: "Történelem", category: "tortenelem")
+        let now = KretaDate.make(2026, 12, 7, 15, 0)
+        let math = AnnouncedTest(id: "math", date: KretaDate.make(2026, 12, 9), announcedAt: KretaDate.make(2026, 12, 5, 9, 0), subject: subj,
+                                 topic: "Törtek", mode: "Témazáró dolgozat", teacher: "T", lessonNumber: 2)
+        let quiz = AnnouncedTest(id: "quiz", date: KretaDate.make(2026, 12, 11), announcedAt: KretaDate.make(2026, 12, 6, 9, 0), subject: hist,
+                                 topic: "", mode: "Röpdolgozat", teacher: "T", lessonNumber: 1)
+        let plan = RevisionPlanner.plan(for: math, now: now)
+        let dec5 = plan.first { KretaDate.isSameDay($0.day, KretaDate.make(2026, 12, 5)) }!
+        let dec6 = plan.first { KretaDate.isSameDay($0.day, KretaDate.make(2026, 12, 6)) }!
+
+        let agenda = StudyAgenda.make(tests: [quiz, math], now: now, done: [dec5.id])
+        XCTAssertEqual(agenda.today.first?.test.id, "math", "the nearest test comes first")
+        XCTAssertEqual(agenda.today.filter { $0.isOverdue && $0.test.id == "math" }.map(\.session.id), [dec6.id], "only the missed, unticked day carries over")
+        XCTAssertTrue(agenda.today.contains { !$0.isOverdue && $0.test.id == "math" && KretaDate.isSameDay($0.session.day, now) })
+        XCTAssertTrue(agenda.tomorrow.contains { $0.test.id == "math" }, "tomorrow's step is previewed")
+        XCTAssertFalse(agenda.today.contains { KretaDate.isSameDay($0.session.day, math.date) }, "never on the test day")
+
+        let raw = StudyAgenda.toggled("a", in: StudyAgenda.toggled("b", in: ""))
+        XCTAssertEqual(StudyAgenda.doneSet(raw), ["a", "b"])
+        XCTAssertEqual(StudyAgenda.doneSet(StudyAgenda.toggled("a", in: raw)), ["b"])
+    }
+
     func testBreakCountdown() {
         let s = DemoData.snapshot(now: KretaDate.make(2026, 12, 9, 10, 0))
         let b = BreakCountdown.nextBreak(now: KretaDate.make(2026, 12, 9, 10, 0), calendar: s.calendar)

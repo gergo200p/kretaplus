@@ -20,6 +20,9 @@ struct TodayView: View {
             }
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(isPresented: $showDebug) { DebugView() }
+            .navigationDestination(for: String.self) { id in
+                if let t = model.snapshot?.tests.first(where: { $0.id == id }) { TestDetailView(test: t) }
+            }
         }
     }
 }
@@ -65,6 +68,8 @@ private struct TodayContent: View {
                 NextTestSlip(test: t, now: now)
                     .padding(.leading, Theme.contentX).padding(.trailing, 28)
             }
+
+            StudyTodaySection(tests: snapshot.tests, now: now)
 
             WrappedTeaser()
 
@@ -270,6 +275,85 @@ struct RevealableGradeSlip: View {
         }
         .frame(width: 112, alignment: .leading)
         .paperSlip(id: grade.id, tape: color)
+    }
+}
+
+/// "Mai tanulás": today's steps of every revision plan, missed ones carried over, tomorrow previewed.
+/// Ticking a step here ticks it on the test's own page too (same storage).
+struct StudyTodaySection: View {
+    let tests: [AnnouncedTest]
+    let now: Date
+    @AppStorage("revisionDone") private var doneRaw = ""
+
+    var body: some View {
+        let done = StudyAgenda.doneSet(doneRaw)
+        let agenda = StudyAgenda.make(tests: tests, now: now, done: done)
+        if !agenda.today.isEmpty || !agenda.tomorrow.isEmpty {
+            let left = agenda.today.filter { !done.contains($0.id) }.reduce(0) { $0 + $1.session.minutes }
+            SectionHeader(title: "Mai tanulás",
+                          trailing: agenda.today.isEmpty ? "ma szabad" : left == 0 ? "mára kész" : "még \(left) perc")
+            VStack(alignment: .leading, spacing: 0) {
+                if agenda.today.isEmpty {
+                    Text("Mára nincs ismétlés. Holnap indul:").font(.subheadline).foregroundStyle(Theme.paper.opacity(0.7))
+                        .padding(.leading, Theme.contentX).padding(.vertical, 6)
+                }
+                ForEach(agenda.today) { item in
+                    StudyRow(item: item, done: done.contains(item.id), now: now) {
+                        doneRaw = StudyAgenda.toggled(item.id, in: doneRaw)
+                        if !done.contains(item.id) { Haptics.shared.tick() }
+                    }
+                }
+                ForEach(agenda.tomorrow.prefix(3)) { item in
+                    HStack(alignment: .firstTextBaseline, spacing: 12) {
+                        Text("holnap").marginNote(Theme.pencil, size: 10)
+                            .frame(width: Theme.marginX - 4, alignment: .trailing)
+                        Text("\(item.test.subject.name): \(item.session.task)")
+                            .font(.footnote).foregroundStyle(Theme.paper.opacity(0.6)).lineLimit(2)
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.trailing, 18).padding(.vertical, 3)
+                }
+            }
+            .accessibilityIdentifier("studyToday")
+        }
+    }
+}
+
+private struct StudyRow: View {
+    let item: StudyItem
+    let done: Bool
+    let now: Date
+    var toggle: () -> Void
+
+    var body: some View {
+        let color = SubjectPalette.color(item.test.subject.key)
+        let days = KretaDate.daysBetween(now, item.test.date)
+        HStack(alignment: .top, spacing: 12) {
+            VStack(alignment: .trailing, spacing: 1) {
+                Text(days == 1 ? "holnap" : "\(days) nap").font(.caption.weight(.semibold).monospacedDigit()).foregroundStyle(color)
+                if item.isOverdue { Text("elmaradt").marginNote(Theme.redPen, size: 9) }
+            }
+            .frame(width: Theme.marginX - 4, alignment: .trailing)
+            Button(action: toggle) {
+                Image(systemName: done ? "checkmark.square.fill" : "square")
+                    .font(.title3).foregroundStyle(done ? Theme.redPen : Theme.paper.opacity(0.6))
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(done ? "Kész" : "Nincs kész")
+            NavigationLink(value: item.test.id) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(item.session.task).font(.subheadline).foregroundStyle(Theme.paper.opacity(done ? 0.4 : 0.95))
+                        .strikethrough(done, color: Theme.redPen)
+                        .multilineTextAlignment(.leading)
+                    Text("\(item.test.subject.name) · \(item.test.mode.lowercased()) · \(item.session.minutes) perc")
+                        .marginNote(size: 10)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(.vertical, 7).padding(.trailing, 18)
     }
 }
 
