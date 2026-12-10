@@ -232,7 +232,8 @@ final class AuthTests: XCTestCase {
 
     func testWebLoginCodeExchangeStoresTokensWithoutPassword() async throws {
         let h = Harness()
-        let idp = IDPClient(transport: h.server, log: DebugLog())
+        let c = h.clock
+        let idp = IDPClient(transport: h.server, log: DebugLog(), now: { c.now })
         let tokens = try await idp.exchange(code: "AUTHCODE", verifier: "test-verifier-0123456789-abcdefghijklmnop")
         try await h.auth.signIn(tokens: tokens, instituteCode: "demo-iskola", username: "72345678901")
         XCTAssertEqual(h.server.loginPosts, 0, "no password form is posted")
@@ -247,7 +248,8 @@ final class AuthTests: XCTestCase {
 
     func testWebLoginWithDeadRefreshAsksForInteractiveLogin() async throws {
         let h = Harness()
-        let idp = IDPClient(transport: h.server, log: DebugLog())
+        let c = h.clock
+        let idp = IDPClient(transport: h.server, log: DebugLog(), now: { c.now })
         let tokens = try await idp.exchange(code: "AUTHCODE", verifier: "v")
         try await h.auth.signIn(tokens: tokens, instituteCode: "demo-iskola", username: "72345678901")
         h.clock.advance(4000)
