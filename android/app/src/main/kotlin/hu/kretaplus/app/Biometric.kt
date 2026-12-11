@@ -60,7 +60,7 @@ fun LockScreen(model: AppModel) {
         if (activity == null) { model.locked = false; return }
         Biometric.prompt(activity, "Kréta+ feloldása") { ok -> if (ok) model.locked = false }
     }
-    LaunchedEffect(Unit) { unlock() }
+    LaunchedEffect(Unit) { if (!model.isUiTest) unlock() }
     Box(Modifier.fillMaxSize().background(K.ink)) {
         GridPaper(Modifier.matchParentSize())
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().padding(start = K.contentX, end = 24.dp, top = 80.dp, bottom = 40.dp)) {

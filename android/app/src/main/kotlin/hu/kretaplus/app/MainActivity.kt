@@ -57,6 +57,14 @@ class MainActivity : FragmentActivity() {
             route = e.getString("route"),
             inbox = e.getString("inboxSection"),
         )
+        // Screenshot previews of the alarm and lock screens (only together with the uitest flag).
+        if (e.getBoolean("uitest", false) && e.getBoolean("alarmPreview", false)) {
+            startActivity(Intent(this, AlarmActivity::class.java)
+                .putExtra(Scheduler.EXTRA_TITLE, "Jó reggelt!")
+                .putExtra(Scheduler.EXTRA_TEXT, model.snapshot?.let { s -> Scheduler.nextWake(s, model.now, 75)?.second }
+                    ?.let { "Első óra ${hu.kretaplus.kit.KretaDate.time(it.start)}: ${it.displayName} · ${it.room}" } ?: ""))
+        }
+        if (e.getBoolean("uitest", false) && e.getBoolean("lockPreview", false)) model.locked = true
     }
 
     override fun onStart() {

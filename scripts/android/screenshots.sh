@@ -46,7 +46,15 @@ shot 12-debug --ez demo true --es demoNow $NOW --es startTab more --es route deb
 for i in $(seq 0 12); do
   shot "$(printf 'w%02d' "$i")-wrapped-year" --ez demo true --es demoNow $NOW --es wrapped year --ei wrappedSlide "$i"
 done
+shot 13-alarm --ez demo true --es demoNow 2026-12-09T05:50 --ez alarmPreview true
+shot 14-lock --ez demo true --es demoNow $NOW --ez lockPreview true
 shot w20-wrapped-semester --ez demo true --es demoNow $NOW --es wrapped semester --ei wrappedSlide 0
+
+# Tablet layout (side rail): same emulator at a tablet size and density.
+adb shell wm size 1600x2560; adb shell wm density 320
+shot t1-tablet-today --ez demo true --es demoNow $NOW --es startTab today
+shot t2-tablet-grades --ez demo true --es demoNow $NOW --es startTab grades
+adb shell wm size reset; adb shell wm density reset
 
 # Crash check: the app must still be alive after all launches.
 adb logcat -d -b crash > "$OUT/../crash.log" 2>/dev/null || true
