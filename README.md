@@ -141,6 +141,26 @@ What the Android version has — the same features as the iPhone app, with the c
 | Calendar export, Reminders export | `.ics` export of tests/lessons, and homework as evening-before reminders, opened in the calendar app |
 | iPad sidebar | Side rail on tablets and unfolded foldables |
 
+### How the Android build is verified
+
+Besides the 48 core tests and the screenshots, every CI run executes [`scripts/android/functional.sh`](scripts/android/functional.sh) on an Android 14 emulator. It drives the real release APK with taps and checks the results from outside, through the UI tree, `dumpsys` and the package manager. Any failure fails the build. It covers:
+
+| Check | How |
+|---|---|
+| Notifications | runs the background jobs, then reads `dumpsys notification`: new grade, new test, cancelled lesson, morning brief, live lesson countdown (ongoing) |
+| Launcher shortcuts | `dumpsys shortcut`: next lesson / next test / homework |
+| Interactive widget | pins **Házi** on the home screen, taps a row: "10 nyitott" → "9 nyitott", taps again → back to 10. The header (drawn in the app font) opens the app |
+| Quick Settings tile | adds **Mai órarend**, clicks it, and the app opens on Ma |
+| Smart alarm | schedules a real alarm, turns the screen off, waits. The phone wakes, the alarm notification rings, the full-screen page shows over the lock screen. It taps **Szundi 5 perc**: the ringing stops and a new alarm is in AlarmManager 5 minutes later |
+| App icon | taps **Papír** in Több, and the launcher lists only the Papír alias. Then back to **Tinta** |
+| Lock | sets a phone PIN, turns the lock on through the system prompt, cold-starts: locked, system PIN prompt, PIN → unlocked. Then enrolls a virtual fingerprint in the emulator's Settings, cold-starts and unlocks with a finger touch |
+| Login screen | searches for a school, enters a made-up username and password, submits, and expects a clear answer (and the "KRÉTA saját oldalán" fallback) |
+| Stability | no crash in the whole run |
+
+The report (`functional.txt`), screenshots and UI trees are pushed to the [`screenshots-android`](https://github.com/gergo200p/kretaplus/tree/screenshots-android) branch. They contain demo data only. The system PIN and fingerprint prompts are secure windows, so their screenshots come out black. The UI trees show them.
+
+**A real KRÉTA login can't be tested in CI.** A separate probe (`LiveProbeTests`) runs the whole login against the live servers with a made-up account. From GitHub's US machines, `idp.e-kreta.hu` does not accept connections (connect timeout) and the public school list answers 404, so KRÉTA filters non-Hungarian traffic. The login code is covered by the fake-KRÉTA tests and is the same protocol as the iOS app. The first real login happens on your phone. If it fails, the error and the "Belépés a KRÉTA saját oldalán" button are on screen, and the debug log has the details.
+
 
 ## Sending a debug log
 
@@ -205,5 +225,6 @@ These are calls made autonomously, as the SPEC asked:
 - **Background refresh:** WorkManager, hourly, only with a network (Android may delay it on battery saver). The morning brief, the alarm and the widgets' lesson-boundary refresh are separate exact/inexact alarms, re-planned after every sync and on reboot.
 - **Smart alarm** is the app's own alarm clock (`AlarmManager.setAlarmClock`, shown in the status bar like any alarm), with a full-screen ringing screen over the lock screen, "Szundi 5 perc" and "Leállítás". It uses `USE_EXACT_ALARM` (Android 13+), which alarm apps get without asking.
 - **Calendar and reminders:** `.ics` files opened in the calendar app (or shared), instead of writing into calendars directly, which would need calendar permissions. Android has no system Reminders app, so homework becomes 15-minute events at 18:00 the evening before, each with an alert.
-- **Widgets use the system condensed font.** Android widgets are RemoteViews and can't load the app's Bricolage Grotesque, except the live countdown (a Chronometer). Colours, layout and copy match the iOS widgets. There is no lock-screen widget surface on current Android phones, so the lock-screen and StandBy variants have no counterpart; the ongoing lesson notification shows on the lock screen instead.
+- **Widget fonts.** Android widgets are RemoteViews, and text views there can't use the app's font. So the big display texts (headings, the days-until-test number, the next-lesson time, "Mára ennyi.") are drawn with Bricolage Grotesque into bitmaps, with the text as their accessibility label. Small body text and the live countdown (a Chronometer, which has to stay a live view to tick) use the system font. Colours, layout and copy match the iOS widgets. There is no lock-screen widget surface on current Android phones, so the lock-screen and StandBy variants have no counterpart. The ongoing lesson notification shows on the lock screen instead.
+- **Full-screen alarm on Android 14+** needs the "full-screen notifications" permission. Sideloaded apps normally have it (verified on the emulator). If a phone denies it, Több → Okos ébresztő says so and offers a button to the setting. The alarm still rings as a notification.
 - **Siri phrases → app shortcuts.** Android has no equivalent of App Intents that a sideloaded app can register with the assistant, so the three answers live in the launcher shortcuts (long-press the icon) and on the Today screen.
