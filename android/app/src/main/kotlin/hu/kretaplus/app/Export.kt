@@ -68,6 +68,47 @@ object Export {
         }
     }
 
+    /**
+     * Open homework as reminders (the Android stand-in for Apple Reminders): one short event per
+     * homework at 18:00 the evening before it is due, with an alert at that time.
+     */
+    fun homeworkIcs(s: Snapshot, now: Instant, done: Set<String>): Pair<String, Int> {
+        val out = StringBuilder("BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Kreta+//HU\r\nCALSCALE:GREGORIAN\r\n")
+        var n = 0
+        for (h in s.homework.filter { it.dueAt > now && it.id !in done }) {
+            val at = KretaDate.addDays(-1, KretaDate.startOfDay(h.dueAt)).plusSeconds(18 * 3600L)
+            val start = if (at > now) at else now.plusSeconds(600)
+            out.append("BEGIN:VEVENT\r\nUID:hw-reminder-${h.id}@kretaplus\r\nDTSTAMP:${stamp.format(now)}\r\n")
+            out.append("DTSTART:${stamp.format(start)}\r\nDTEND:${stamp.format(start.plusSeconds(900))}\r\n")
+            out.append("SUMMARY:${esc("Házi: ${h.subject.name}")}\r\nDESCRIPTION:${esc(h.text + "\nHatáridő: " + KretaDate.dayLabel(h.dueAt))}\r\n")
+            out.append("BEGIN:VALARM\r\nACTION:DISPLAY\r\nDESCRIPTION:${esc("Házi: ${h.subject.name}")}\r\nTRIGGER:PT0M\r\nEND:VALARM\r\nEND:VEVENT\r\n")
+            n++
+        }
+        out.append("END:VCALENDAR\r\n")
+        return out.toString() to n
+    }
+
+    fun exportHomeworkReminders(ctx: Context, s: Snapshot, now: Instant, done: Set<String>): String {
+        val (text, n) = homeworkIcs(s, now, done)
+        if (n == 0) return "Nincs nyitott házi."
+        return openIcs(ctx, text, "kretaplus-hazi.ics", n)
+    }
+
+    private fun openIcs(ctx: Context, text: String, name: String, n: Int): String {
+        val dir = File(ctx.cacheDir, "share").apply { mkdirs() }
+        val f = File(dir, name).apply { writeText(text) }
+        val uri = FileProvider.getUriForFile(ctx, ctx.packageName + ".files", f)
+        val view = Intent(Intent.ACTION_VIEW).setDataAndType(uri, "text/calendar").addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        return try {
+            ctx.startActivity(view)
+            "$n esemény megnyitva a naptárban."
+        } catch (_: ActivityNotFoundException) {
+            val send = Intent(Intent.ACTION_SEND).setType("text/calendar").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            ctx.startActivity(Intent.createChooser(send, "Naptár exportálása").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            "$n esemény — válaszd ki a naptárat."
+        }
+    }
+
     /** First non-cancelled lesson of the next school day, and when to wake for it. */
     fun wakeTime(s: Snapshot, now: Instant, leadMinutes: Int): Pair<Instant, Lesson>? {
         val (_, lessons) = TodayLogic.nextSchoolDay(now, s.lessons) ?: return null

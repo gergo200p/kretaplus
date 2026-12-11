@@ -19,6 +19,7 @@ class KretaPlusApp : Application() {
     override fun onCreate() {
         super.onCreate()
         Notifier.createChannels(this)
+        Scheduler.createChannel(this)
         scheduleBackgroundSync(this)
     }
 

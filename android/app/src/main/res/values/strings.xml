@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Kréta+</string>
+    <string name="widget_today_label">Kréta+ ma</string>
+    <string name="widget_today_desc">A mostani és a következő óra, teremmel, élő visszaszámlálással.</string>
+    <string name="widget_next_test_label">Következő számonkérés</string>
+    <string name="widget_next_test_desc">Hány nap van a következő dolgozatig.</string>
+    <string name="widget_homework_label">Házi</string>
+    <string name="widget_homework_desc">Pipáld ki a házit a kezdőképernyőről.</string>
+    <string name="tile_label">Mai órarend</string>
+    <string name="icon_ink">Kréta+</string>
+</resources>

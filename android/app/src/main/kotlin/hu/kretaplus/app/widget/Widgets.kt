@@ -1,0 +1,271 @@
+package hu.kretaplus.app.widget
+
+import android.content.Context
+import android.os.SystemClock
+import android.widget.RemoteViews
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.glance.GlanceId
+import androidx.glance.GlanceModifier
+import androidx.glance.LocalSize
+import androidx.glance.action.ActionParameters
+import androidx.glance.action.actionParametersOf
+import androidx.glance.action.actionStartActivity
+import androidx.glance.action.clickable
+import androidx.glance.appwidget.AndroidRemoteViews
+import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetReceiver
+import androidx.glance.appwidget.SizeMode
+import androidx.glance.appwidget.action.ActionCallback
+import androidx.glance.appwidget.action.actionRunCallback
+import androidx.glance.appwidget.cornerRadius
+import androidx.glance.appwidget.provideContent
+import androidx.glance.appwidget.updateAll
+import androidx.glance.background
+import androidx.glance.layout.Alignment
+import androidx.glance.layout.Box
+import androidx.glance.layout.Column
+import androidx.glance.layout.ColumnScope
+import androidx.glance.layout.Row
+import androidx.glance.layout.Spacer
+import androidx.glance.layout.fillMaxSize
+import androidx.glance.layout.fillMaxWidth
+import androidx.glance.layout.height
+import androidx.glance.layout.padding
+import androidx.glance.layout.size
+import androidx.glance.layout.width
+import androidx.glance.text.FontFamily
+import androidx.glance.text.FontWeight
+import androidx.glance.text.Text
+import androidx.glance.text.TextDecoration
+import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
+import hu.kretaplus.app.AppModel
+import hu.kretaplus.app.KretaPlusApp
+import hu.kretaplus.app.MainActivity
+import hu.kretaplus.app.R
+import hu.kretaplus.app.design.SubjectPalette
+import hu.kretaplus.kit.AnnouncedTest
+import hu.kretaplus.kit.Homework
+import hu.kretaplus.kit.KretaDate
+import hu.kretaplus.kit.Lesson
+import hu.kretaplus.kit.Snapshot
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.time.Instant
+
+// Füzetmixtape tokens for RemoteViews (widgets can't load the app's fonts, so headings use the
+// system condensed face).
+private val Ink = Color(0xFF121110)
+private val Paper = Color(0xFFF2EDE3)
+private val Red = Color(0xFFE5322D)
+private val Yellow = Color(0xFFF4E04D)
+private fun c(color: Color) = ColorProvider(color)
+private val Condensed = FontFamily("sans-serif-condensed")
+private fun display(size: TextUnit, color: Color) = TextStyle(color = c(color), fontSize = size, fontWeight = FontWeight.Bold, fontFamily = Condensed)
+private fun body(size: TextUnit, color: Color, bold: Boolean = false, strike: Boolean = false) =
+    TextStyle(color = c(color), fontSize = size, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
+        textDecoration = if (strike) TextDecoration.LineThrough else null)
+
+/** Data the widgets read, straight from the app's cached snapshot. */
+private data class WidgetData(val snapshot: Snapshot?, val now: Instant, val done: Set<String>)
+
+private suspend fun load(ctx: Context): WidgetData = withContext(Dispatchers.Main) {
+    val model = KretaPlusApp.model(ctx)
+    if (model.phase == AppModel.Phase.Loading) model.bootstrap()
+    WidgetData(model.snapshot, Instant.now(), model.doneHomework)
+}
+
+object Widgets {
+    suspend fun refresh(ctx: Context) {
+        runCatching {
+            TodayWidget().updateAll(ctx)
+            NextTestWidget().updateAll(ctx)
+            HomeworkWidget().updateAll(ctx)
+        }
+    }
+}
+
+// ——— Today ———
+
+class TodayWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Responsive(setOf(DpSize(120.dp, 120.dp), DpSize(260.dp, 120.dp), DpSize(260.dp, 260.dp)))
+
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val d = load(context)
+        provideContent { TodayContent(context, d) }
+    }
+}
+
+class TodayWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = TodayWidget() }
+
+@Composable
+private fun TodayContent(ctx: Context, d: WidgetData) {
+    val size = LocalSize.current
+    val lessons = d.snapshot?.lessons ?: emptyList()
+    val current = lessons.firstOrNull { !it.isCancelled && it.start <= d.now && d.now < it.end }
+    val next = lessons.filter { !it.isCancelled && it.start > d.now }.minByOrNull { it.start }
+    Row(
+        GlanceModifier.fillMaxSize().background(Ink).padding(12.dp).cornerRadius(16.dp)
+            .clickable(actionStartActivity<MainActivity>()),
+    ) {
+        Column(GlanceModifier.width(if (size.width >= 250.dp) 120.dp else size.width - 24.dp)) {
+            SmallToday(ctx, d, current, next)
+        }
+        if (size.width >= 250.dp) {
+            Spacer(GlanceModifier.width(12.dp))
+            val day = current?.start ?: next?.start ?: d.now
+            val todays = lessons.filter { KretaDate.isSameDay(it.start, day) }.sortedBy { it.start }
+            Column(GlanceModifier.fillMaxWidth()) {
+                Text(KretaDate.dayLabel(day).uppercase(), style = body(11.sp, Red, bold = true), maxLines = 1)
+                Spacer(GlanceModifier.height(3.dp))
+                todays.take(if (size.height >= 250.dp) 9 else 5).forEach { l -> LessonLine(l, l.id == current?.id) }
+                if (size.height >= 250.dp) {
+                    d.snapshot?.tests?.filter { it.date >= KretaDate.startOfDay(d.now) }?.minByOrNull { it.date }?.let { t ->
+                        Spacer(GlanceModifier.height(6.dp))
+                        Text("Következő számonkérés", style = body(11.sp, Yellow, bold = true))
+                        Text("${t.subject.name} · ${KretaDate.dayLabel(t.date, false)}", style = body(13.sp, Paper, bold = true), maxLines = 1)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.SmallToday(ctx: Context, d: WidgetData, current: Lesson?, next: Lesson?) {
+    when {
+        current != null -> {
+            Text("MOST · ${current.room}", style = body(11.sp, Yellow, bold = true), maxLines = 1)
+            AndroidRemoteViews(countdown(ctx, current.end, d.now))
+            SubjectChip(current)
+            Spacer(GlanceModifier.defaultWeight())
+            next?.let { Text("utána: ${it.displayName}", style = body(11.sp, Paper.copy(alpha = 0.7f)), maxLines = 1) }
+        }
+        next != null -> {
+            val label = if (KretaDate.isSameDay(next.start, d.now)) "KÖVETKEZŐ" else KretaDate.dayLabel(next.start).uppercase()
+            Text(label, style = body(11.sp, Yellow, bold = true), maxLines = 1)
+            Text(KretaDate.time(next.start), style = display(42.sp, Paper), maxLines = 1)
+            SubjectChip(next)
+            Text(next.room, style = body(12.sp, Paper.copy(alpha = 0.7f)), maxLines = 1)
+        }
+        d.snapshot == null -> Text("Nyisd meg a Kréta+-t a belépéshez.", style = body(13.sp, Paper))
+        else -> Text("Mára\nennyi.", style = display(36.sp, Paper))
+    }
+}
+
+@Composable
+private fun SubjectChip(l: Lesson) {
+    val key = l.subject?.key ?: l.name
+    Box(GlanceModifier.background(SubjectPalette.color(key)).padding(horizontal = 4.dp)) {
+        Text(l.displayName, style = body(13.sp, SubjectPalette.onColor(key), bold = true), maxLines = 1)
+    }
+}
+
+@Composable
+private fun LessonLine(l: Lesson, isCurrent: Boolean) {
+    Row(GlanceModifier.fillMaxWidth().padding(vertical = 1.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(KretaDate.time(l.start), style = body(11.sp, Paper.copy(alpha = 0.5f)), modifier = GlanceModifier.width(34.dp), maxLines = 1)
+        Box(GlanceModifier.width(3.dp).height(12.dp).background(SubjectPalette.color(l.subject?.key ?: l.name))) {}
+        Spacer(GlanceModifier.width(6.dp))
+        Text(l.displayName, style = body(12.sp, if (l.isCancelled) Red else Paper, bold = isCurrent, strike = l.isCancelled),
+            modifier = GlanceModifier.defaultWeight(), maxLines = 1)
+        Text(l.room, style = body(11.sp, Paper.copy(alpha = 0.5f)), maxLines = 1)
+    }
+}
+
+/** A real ticking countdown (Chronometer), like the iOS `Text(timerInterval:)`. */
+private fun countdown(ctx: Context, end: Instant, now: Instant): RemoteViews =
+    RemoteViews(ctx.packageName, R.layout.widget_countdown).apply {
+        val base = SystemClock.elapsedRealtime() + (end.toEpochMilli() - now.toEpochMilli())
+        setChronometer(R.id.countdown, base, null, true)
+        setChronometerCountDown(R.id.countdown, true)
+    }
+
+// ——— Next test ———
+
+class NextTestWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Single
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val d = load(context)
+        provideContent { NextTestContent(d) }
+    }
+}
+
+class NextTestWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = NextTestWidget() }
+
+@Composable
+private fun NextTestContent(d: WidgetData) {
+    val t: AnnouncedTest? = d.snapshot?.tests?.filter { it.date >= KretaDate.startOfDay(d.now) }?.minByOrNull { it.date }
+    val days = t?.let { KretaDate.daysBetween(d.now, it.date) }
+    Column(GlanceModifier.fillMaxSize().background(Yellow).padding(12.dp).cornerRadius(16.dp).clickable(actionStartActivity<MainActivity>())) {
+        Text("DOLGOZAT", style = body(11.sp, Ink.copy(alpha = 0.6f), bold = true))
+        Text(when (days) { null -> "–"; 0 -> "MA"; else -> "$days" }, style = display(58.sp, Red), maxLines = 1)
+        if (days != null && days > 0) Text("nap múlva", style = body(11.sp, Ink, bold = true))
+        Spacer(GlanceModifier.defaultWeight())
+        Text(t?.subject?.name ?: "Semmi a láthatáron", style = body(14.sp, Ink, bold = true), maxLines = 1)
+        t?.topic?.takeIf { it.isNotEmpty() }?.let { Text(it, style = body(11.sp, Ink.copy(alpha = 0.7f)), maxLines = 1) }
+    }
+}
+
+// ——— Homework (interactive) ———
+
+class HomeworkWidget : GlanceAppWidget() {
+    override val sizeMode = SizeMode.Responsive(setOf(DpSize(260.dp, 120.dp), DpSize(260.dp, 260.dp)))
+    override suspend fun provideGlance(context: Context, id: GlanceId) {
+        val d = load(context)
+        provideContent { HomeworkContent(d) }
+    }
+}
+
+class HomeworkWidgetReceiver : GlanceAppWidgetReceiver() { override val glanceAppWidget: GlanceAppWidget = HomeworkWidget() }
+
+private val HomeworkIdKey = ActionParameters.Key<String>("homeworkId")
+
+class ToggleHomeworkAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
+        val id = parameters[HomeworkIdKey] ?: return
+        withContext(Dispatchers.Main) {
+            val model = KretaPlusApp.model(context)
+            if (model.phase == AppModel.Phase.Loading) model.bootstrap()
+            model.toggleHomework(id)
+        }
+        HomeworkWidget().update(context, glanceId)
+    }
+}
+
+@Composable
+private fun HomeworkContent(d: WidgetData) {
+    val size = LocalSize.current
+    val items: List<Homework> = (d.snapshot?.homework ?: emptyList()).filter { it.dueAt >= KretaDate.startOfDay(d.now) }.sortedBy { it.dueAt }
+    Column(GlanceModifier.fillMaxSize().background(Paper).padding(12.dp).cornerRadius(16.dp)) {
+        Row(GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>()), verticalAlignment = Alignment.CenterVertically) {
+            Text("Házi", style = display(22.sp, Ink), modifier = GlanceModifier.defaultWeight())
+            Text("${items.count { it.id !in d.done }} nyitott", style = body(11.sp, Red, bold = true))
+        }
+        Spacer(GlanceModifier.height(4.dp))
+        if (items.isEmpty()) Text("Nincs házi. Gyanús, de elfogadjuk.", style = body(12.sp, Ink.copy(alpha = 0.7f)))
+        items.take(if (size.height >= 250.dp) 7 else 3).forEach { h ->
+            val done = h.id in d.done
+            Row(
+                GlanceModifier.fillMaxWidth().padding(vertical = 3.dp)
+                    .clickable(actionRunCallback<ToggleHomeworkAction>(actionParametersOf(HomeworkIdKey to h.id))),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(GlanceModifier.size(16.dp).background(if (done) Red else Ink).padding(2.dp)) {
+                    if (!done) Box(GlanceModifier.fillMaxSize().background(Paper)) {}
+                }
+                Spacer(GlanceModifier.width(8.dp))
+                Column(GlanceModifier.defaultWeight()) {
+                    Text("${h.subject.name} · ${KretaDate.dayLabel(h.dueAt, false)}", style = body(11.sp, Ink.copy(alpha = 0.75f), bold = true), maxLines = 1)
+                    Text(h.text, style = body(12.sp, Ink.copy(alpha = if (done) 0.4f else 1f), strike = done), maxLines = 1)
+                }
+            }
+        }
+    }
+}
+

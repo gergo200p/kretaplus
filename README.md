@@ -110,7 +110,24 @@ Install straight from the phone, no computer needed:
 
 Requires Android 8.0 or newer. Credentials are encrypted with a key held in the Android Keystore and kept in app-private storage that is excluded from backups; they only ever go to KRÉTA's own servers.
 
-What the Android version has: everything on the Ma / Jegyek / Számonkérés / Füzet / Több tabs (study list, revision plans, what-if grades, test radar, notes and photos per test, homework check-off, absences, messages), both Wrapped editions with sharing, the KRÉTA-page web login and the headless login with silent re-login, the debug log, local notifications (new grades, new tests, cancellations, morning brief, an ongoing "current lesson" notification with a countdown), calendar export and the smart alarm. Android screenshots: [`screenshots-android`](../../tree/screenshots-android) branch.
+What the Android version has — the same features as the iPhone app, with the closest Android equivalent where the platform differs:
+
+| iOS | Android |
+|---|---|
+| Ma / Jegyek / Számonkérés / Füzet / Több, study list, revision plans, what-if grades, test radar, notes and photos per test, homework check-off, absences, messages, multiple accounts, demo mode, debug log | Same screens, same Füzetmixtape design and fonts |
+| Headless login + login on KRÉTA's own page, silent re-login, Keychain | Same flows; credentials encrypted with an Android Keystore key, excluded from backups |
+| Év / Félév Wrapped, 13 slides, gestures, 9:16 export | Same, shared as a 1080×1920 PNG |
+| Home / lock screen / StandBy widgets, interactive homework widget | Home-screen widgets: **Kréta+ ma** (live countdown, today's lessons), **Következő számonkérés**, interactive **Házi** (tap to tick) |
+| Control Center control "Mai órarend" | Quick Settings tile **Mai órarend** (shows the next lesson) |
+| Siri / App Shortcuts (next lesson, next test, homework for tomorrow) | Long-press the app icon: three shortcuts whose labels carry the current answer |
+| Live Activity / Dynamic Island | Ongoing notification with a live countdown to the end of the lesson |
+| AlarmKit smart alarm | Built-in alarm (exact alarm clock, rings over the lock screen with snooze), re-planned after every sync |
+| Morning brief, grade/test/cancellation notifications | Same (brief at the exact chosen time) |
+| Face ID lock | Fingerprint / face / PIN lock |
+| Alternate icons, accent colours | Same 3 icons (Tinta, Papír, Szövegkiemelő) and 4 accents |
+| Calendar export, Reminders export | `.ics` export of tests/lessons, and homework as evening-before reminders, opened in the calendar app |
+| iPad sidebar | Side rail on tablets and unfolded foldables |
+
 
 ## Sending a debug log
 
@@ -172,7 +189,8 @@ These are calls made autonomously, as the SPEC asked:
 - **Signing:** one stable key, so new builds install as updates. If the repository secrets `KRETAPLUS_KEYSTORE_B64` (base64 of a .jks with alias `kretaplus`) and `KRETAPLUS_KEYSTORE_PASSWORD` exist, CI uses them. Otherwise CI generates a key once and keeps it in the GitHub Actions cache (never in git). GitHub drops a cache that is unused for 7 days; if that happens a new key is generated and the next APK has to be installed after uninstalling the old one. Adding the secrets avoids that.
 - **Separate release tag `android-latest`,** because the iOS job recreates `latest` on every run.
 - **Screenshots come from a real emulator** (API 34, Pixel 7 profile) driven by launch extras (`--ez demo true --es demoNow … --es startTab … --es route … --es wrapped year --ei wrappedSlide N`), the Android twin of the iOS UI-test arguments. Animations are off there, so every animation shows its final frame.
-- **Background refresh:** WorkManager, hourly, only with a network. Android may delay it on battery saver. The morning brief is sent by the first refresh after the chosen time.
-- **Smart alarm** uses the system Clock app (`ACTION_SET_ALARM`), which only takes a time of day, so it is offered for the next 24 hours only.
-- **Calendar:** an `.ics` export opened in the calendar app (or shared), instead of writing into calendars directly, which would need calendar permissions.
-- **Skipped on Android:** home-screen widgets, the biometric lock and alternate app icons. They are iOS extras that need a lot of separate Android code; the core features came first.
+- **Background refresh:** WorkManager, hourly, only with a network (Android may delay it on battery saver). The morning brief, the alarm and the widgets' lesson-boundary refresh are separate exact/inexact alarms, re-planned after every sync and on reboot.
+- **Smart alarm** is the app's own alarm clock (`AlarmManager.setAlarmClock`, shown in the status bar like any alarm), with a full-screen ringing screen over the lock screen, "Szundi 5 perc" and "Leállítás". It uses `USE_EXACT_ALARM` (Android 13+), which alarm apps get without asking.
+- **Calendar and reminders:** `.ics` files opened in the calendar app (or shared), instead of writing into calendars directly, which would need calendar permissions. Android has no system Reminders app, so homework becomes 15-minute events at 18:00 the evening before, each with an alert.
+- **Widgets use the system condensed font.** Android widgets are RemoteViews and can't load the app's Bricolage Grotesque, except the live countdown (a Chronometer). Colours, layout and copy match the iOS widgets. There is no lock-screen widget surface on current Android phones, so the lock-screen and StandBy variants have no counterpart; the ongoing lesson notification shows on the lock screen instead.
+- **Siri phrases → app shortcuts.** Android has no equivalent of App Intents that a sideloaded app can register with the assistant, so the three answers live in the launcher shortcuts (long-press the icon) and on the Today screen.

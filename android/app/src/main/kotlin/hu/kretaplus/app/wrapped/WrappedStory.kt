@@ -39,6 +39,7 @@ import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -61,6 +62,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+
+/** 1080×1920 (9:16) story image: the slide centred on its own background colour, as on iOS. */
+private fun storyFrame(shot: Bitmap, bg: Int): Bitmap {
+    val src = if (shot.config == Bitmap.Config.HARDWARE) shot.copy(Bitmap.Config.ARGB_8888, false) else shot
+    val out = Bitmap.createBitmap(1080, 1920, Bitmap.Config.ARGB_8888)
+    val c = android.graphics.Canvas(out)
+    c.drawColor(bg)
+    val scale = minOf(1080f / src.width, 1920f / src.height)
+    val w = src.width * scale; val h = src.height * scale
+    c.drawBitmap(src, null, android.graphics.RectF((1080 - w) / 2, (1920 - h) / 2, (1080 + w) / 2, (1920 + h) / 2),
+        android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG))
+    return out
+}
 
 private fun durationMs(kind: WrappedSlideKind): Int = when (kind) {
     WrappedSlideKind.Intro, WrappedSlideKind.Personality -> 9000
@@ -172,11 +186,13 @@ fun WrappedStory(report: WrappedReport, startIndex: Int, autoplay: Boolean, onCl
                 Modifier.size(44.dp).clip(RoundedCornerShape(4.dp)).semantics { contentDescription = "Megosztás" }
                     .clickable {
                         scope.launch {
-                            val bmp = layer.toImageBitmap().asAndroidBitmap()
+                            val shot = layer.toImageBitmap().asAndroidBitmap()
+                            val bg = pal.bg.toArgb()
                             val file = withContext(Dispatchers.IO) {
+                                val story = storyFrame(shot, bg)
                                 val dir = File(context.cacheDir, "share").apply { mkdirs() }
                                 File(dir, "kretaplus-wrapped-${index + 1}.png").also { f ->
-                                    FileOutputStream(f).use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                                    FileOutputStream(f).use { story.compress(Bitmap.CompressFormat.PNG, 100, it) }
                                 }
                             }
                             Export.sharePng(context, listOf(file))

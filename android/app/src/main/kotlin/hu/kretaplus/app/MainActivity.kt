@@ -5,7 +5,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings as SystemSettings
-import androidx.activity.ComponentActivity
+import androidx.fragment.app.FragmentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,7 +19,7 @@ import hu.kretaplus.app.ui.KretaPlusRoot
  * `--ez demo true --es demoNow 2026-12-09T10:12 --es startTab grades --ez uitest true
  *  --es route subject:matematika --es wrapped year --ei wrappedSlide 3 --ez loginScreen true`.
  */
-class MainActivity : ComponentActivity() {
+class MainActivity : FragmentActivity() {
     private val model get() = KretaPlusApp.model(this)
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
 
@@ -31,6 +31,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         if (model.phase == AppModel.Phase.Loading) model.bootstrap()
         if (savedInstanceState == null) applyExtras(intent)
+        if (savedInstanceState == null) model.lockOnStart(coldStart = true)
         val animationsOff = runCatching {
             SystemSettings.Global.getFloat(contentResolver, SystemSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
         }.getOrDefault(false)
@@ -57,6 +58,11 @@ class MainActivity : ComponentActivity() {
             route = e.getString("route"),
             inbox = e.getString("inboxSection"),
         )
+    }
+
+    override fun onStart() {
+        super.onStart()
+        model.lockOnStart(coldStart = false)
     }
 
     override fun onResume() {

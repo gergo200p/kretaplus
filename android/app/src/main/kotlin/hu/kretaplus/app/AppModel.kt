@@ -92,6 +92,9 @@ class AppModel(private val context: Context?) {
     /** Pinned clock for demo screenshots (`--es demoNow 2026-12-09T10:12`). */
     var fixedNow by mutableStateOf<Instant?>(null)
     var isUiTest = false
+    /** Biometric lock screen is showing. */
+    var locked by mutableStateOf(false)
+    private var stoppedAt = 0L
     /** Inbox section to open first (screenshot launch option), e.g. "Absences". */
     var inboxSection: String? = null
 
@@ -260,10 +263,23 @@ class AppModel(private val context: Context?) {
     fun afterDataChange() {
         val ctx = context ?: return
         val s = snapshot ?: return
-        if (!isUiTest) Notifier.updateLiveLesson(ctx, s, settings, now)
+        if (isUiTest) return
+        Notifier.updateLiveLesson(ctx, s, settings, now)
+        Scheduler.replan(ctx, this)
+        Shortcuts.update(ctx, s, now, doneHomework)
+        scope.launch { hu.kretaplus.app.widget.Widgets.refresh(ctx) }
     }
 
+    /** After a setting that changes alarms or widgets. */
+    fun settingsChanged() = afterDataChange()
+
     // Lifecycle
+
+    /** Lock on launch, and again after 30 s in the background (not for the photo picker or share sheet). */
+    fun lockOnStart(coldStart: Boolean) {
+        if (!settings.biometricLock || isUiTest) return
+        if (coldStart || (stoppedAt > 0 && System.currentTimeMillis() - stoppedAt > 30_000)) locked = true
+    }
 
     fun didBecomeActive() {
         if (phase != Phase.Ready) return
@@ -271,6 +287,7 @@ class AppModel(private val context: Context?) {
     }
 
     fun didEnterBackground() {
+        stoppedAt = System.currentTimeMillis()
         if (phase != Phase.Ready) return
         if (!isDemo) local = local.copy(lastOpenedMillis = now.toEpochMilli())
         persist()
@@ -306,7 +323,10 @@ class AppModel(private val context: Context?) {
     // Local actions
 
     val doneHomework: Set<String> get() = StudyAgenda.doneSet(settings.doneHomework)
-    fun toggleHomework(id: String) = settings.updateDoneHomework(StudyAgenda.toggled(id, settings.doneHomework))
+    fun toggleHomework(id: String) {
+        settings.updateDoneHomework(StudyAgenda.toggled(id, settings.doneHomework))
+        context?.let { ctx -> scope.launch { hu.kretaplus.app.widget.Widgets.refresh(ctx) } }
+    }
 
     val revisionDone: Set<String> get() = StudyAgenda.doneSet(settings.revisionDone)
     fun toggleRevision(id: String) = settings.updateRevisionDone(StudyAgenda.toggled(id, settings.revisionDone))

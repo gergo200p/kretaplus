@@ -5,6 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -57,6 +63,7 @@ fun KretaPlusRoot(model: AppModel, staticMotion: Boolean) {
             model.wrappedReport?.let { r ->
                 WrappedStory(r, model.wrappedStartIndex, autoplay = !model.isUiTest, onClose = { model.wrappedReport = null })
             }
+            if (model.locked) hu.kretaplus.app.LockScreen(model)
         }
     }
 }
@@ -65,25 +72,68 @@ fun KretaPlusRoot(model: AppModel, staticMotion: Boolean) {
 private fun MainTabs(model: AppModel) {
     BackHandler(enabled = model.stack.isNotEmpty()) { model.pop() }
     BackHandler(enabled = model.stack.isEmpty() && model.tab != AppTab.Today) { model.select(AppTab.Today) }
-    Box(Modifier.fillMaxSize()) {
-        Box(Modifier.fillMaxSize()) {
-            when (val top = model.stack.lastOrNull()) {
-                is Route.SubjectDetail -> SubjectDetailScreen(model, top.key)
-                is Route.TestDetail -> TestDetailScreen(model, top.id)
-                is Route.MessageDetail -> MessageDetailScreen(model, top.id)
-                Route.Debug -> DebugScreen(model, onBack = { model.pop() })
-                null -> when (model.tab) {
-                    AppTab.Today -> TodayScreen(model)
-                    AppTab.Grades -> GradesScreen(model)
-                    AppTab.Tests -> TestsScreen(model)
-                    AppTab.Inbox -> InboxScreen(model, InboxSection.entries.firstOrNull { it.name == model.inboxSection } ?: InboxSection.Homework)
-                    AppTab.More -> MoreScreen(model)
-                }
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+        // Tablets and unfolded foldables: a side rail like the iPad sidebar, pages kept to a readable width.
+        val wide = maxWidth >= 600.dp
+        Row(Modifier.fillMaxSize()) {
+            if (wide) SideRail(model)
+            Box(Modifier.weight(1f).fillMaxHeight(), contentAlignment = Alignment.TopCenter) {
+                Box(Modifier.fillMaxHeight().widthIn(max = 760.dp)) { TabContent(model) }
             }
         }
         // Paper never scrolls under the clock: a solid ink band behind the status bar.
         Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(K.ink.copy(alpha = 0.94f)))
-        TabBar(model, Modifier.align(Alignment.BottomCenter))
+        if (!wide) TabBar(model, Modifier.align(Alignment.BottomCenter))
+    }
+}
+
+@Composable
+private fun TabContent(model: AppModel) {
+    when (val top = model.stack.lastOrNull()) {
+        is Route.SubjectDetail -> SubjectDetailScreen(model, top.key)
+        is Route.TestDetail -> TestDetailScreen(model, top.id)
+        is Route.MessageDetail -> MessageDetailScreen(model, top.id)
+        Route.Debug -> DebugScreen(model, onBack = { model.pop() })
+        null -> when (model.tab) {
+            AppTab.Today -> TodayScreen(model)
+            AppTab.Grades -> GradesScreen(model)
+            AppTab.Tests -> TestsScreen(model)
+            AppTab.Inbox -> InboxScreen(model, InboxSection.entries.firstOrNull { it.name == model.inboxSection } ?: InboxSection.Homework)
+            AppTab.More -> MoreScreen(model)
+        }
+    }
+}
+
+private fun glyphFor(t: AppTab) = when (t) {
+    AppTab.Today -> Glyph.Sun; AppTab.Grades -> Glyph.Pencil; AppTab.Tests -> Glyph.Scope
+    AppTab.Inbox -> Glyph.Tray; AppTab.More -> Glyph.Dots
+}
+
+/** Side rail for wide screens: the "Kréta+" mark and the five tabs, a red margin line on its edge. */
+@Composable
+private fun SideRail(model: AppModel) {
+    val accent = LocalAccent.current
+    Column(
+        Modifier.fillMaxHeight().width(200.dp).background(K.inkRaised)
+            .drawBehind { drawLine(K.redPen.copy(alpha = 0.6f), Offset(size.width, 0f), Offset(size.width, size.height), 1.dp.toPx()) }
+            .statusBarsPadding().navigationBarsPadding().padding(top = 24.dp, start = 20.dp, end = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text("Kréta+", style = KFont.condensed(30.sp, K.paper))
+        Spacer(Modifier.height(18.dp))
+        for (t in AppTab.entries) {
+            val on = model.tab == t
+            val color = if (on) accent else K.paper.copy(alpha = 0.7f)
+            Row(
+                Modifier.fillMaxWidth().semantics { selected = on }.clickable(role = Role.Tab, onClickLabel = t.label) { model.select(t) }
+                    .padding(vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                PenGlyph(glyphFor(t), color, Modifier.size(24.dp))
+                Spacer(Modifier.width(12.dp))
+                Text(t.label, style = KFont.semi(16.sp, color))
+            }
+        }
     }
 }
 
@@ -100,10 +150,7 @@ private fun TabBar(model: AppModel, modifier: Modifier) {
         for (t in AppTab.entries) {
             val on = model.tab == t
             val color = if (on) accent else K.paper.copy(alpha = 0.6f)
-            val glyph = when (t) {
-                AppTab.Today -> Glyph.Sun; AppTab.Grades -> Glyph.Pencil; AppTab.Tests -> Glyph.Scope
-                AppTab.Inbox -> Glyph.Tray; AppTab.More -> Glyph.Dots
-            }
+            val glyph = glyphFor(t)
             Column(
                 Modifier.weight(1f).semantics { selected = on }.clickable(role = Role.Tab, onClickLabel = t.label) { model.select(t) }.padding(vertical = 8.dp),
                 horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),

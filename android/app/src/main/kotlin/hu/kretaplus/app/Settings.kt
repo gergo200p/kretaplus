@@ -43,6 +43,17 @@ class Settings(context: Context?) {
         private set
     var lastBriefDay by mutableStateOf(str("lastBriefDay", ""))
         private set
+    /** Smart alarm: rings [alarmLead] minutes before the first lesson of the next school day. */
+    var alarmEnabled by mutableStateOf(bool("alarmEnabled", false))
+        private set
+    /** Human-readable next alarm ("holnap 6:45 · Matematika"), written by the scheduler. */
+    var nextAlarm by mutableStateOf(str("nextAlarm", ""))
+        private set
+    var biometricLock by mutableStateOf(bool("biometricLock", false))
+        private set
+    /** Launcher icon: Ink, Paper or Highlighter. */
+    var appIcon by mutableStateOf(str("appIcon", "Ink"))
+        private set
 
     fun updateAccent(v: String) { accent = v; prefs?.edit()?.putString("accent", v)?.apply() }
     fun updateGradeReveal(v: Boolean) { gradeReveal = v; prefs?.edit()?.putBoolean("gradeReveal", v)?.apply() }
@@ -55,6 +66,10 @@ class Settings(context: Context?) {
     fun updateAlarmLead(v: Int) { alarmLead = v; prefs?.edit()?.putInt("alarmLead", v)?.apply() }
     fun updateRevisionDone(v: String) { revisionDone = v; prefs?.edit()?.putString("revisionDone", v)?.apply() }
     fun updateDoneHomework(v: String) { doneHomework = v; prefs?.edit()?.putString("doneHomework", v)?.apply() }
+    fun updateAlarmEnabled(v: Boolean) { alarmEnabled = v; prefs?.edit()?.putBoolean("alarmEnabled", v)?.apply() }
+    fun updateNextAlarm(v: String) { nextAlarm = v; prefs?.edit()?.putString("nextAlarm", v)?.apply() }
+    fun updateBiometricLock(v: Boolean) { biometricLock = v; prefs?.edit()?.putBoolean("biometricLock", v)?.apply() }
+    fun updateAppIcon(v: String) { appIcon = v; prefs?.edit()?.putString("appIcon", v)?.apply() }
     fun updateLastBriefDay(v: String) { lastBriefDay = v; prefs?.edit()?.putString("lastBriefDay", v)?.apply() }
 
     fun string(key: String): String? = prefs?.getString(key, null)

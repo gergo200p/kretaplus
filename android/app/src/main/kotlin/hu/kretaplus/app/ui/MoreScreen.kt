@@ -4,6 +4,11 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import androidx.compose.foundation.Image
+import androidx.compose.ui.res.painterResource
+import androidx.fragment.app.FragmentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,7 +48,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import hu.kretaplus.app.AppModel
+import hu.kretaplus.app.AppIcons
+import hu.kretaplus.app.Biometric
 import hu.kretaplus.app.Export
+import hu.kretaplus.app.Scheduler
+import hu.kretaplus.app.design.LocalAccent
 import hu.kretaplus.app.Route
 import hu.kretaplus.app.design.AccentChoice
 import hu.kretaplus.app.design.Glyph
@@ -96,29 +105,36 @@ fun MoreScreen(model: AppModel) {
             }
 
             Group("Okos ébresztő") {
-                var msg by remember { mutableStateOf<String?>(null) }
-                Stepper("Ébresztés az első óra előtt: ${st.alarmLead} perccel", { st.updateAlarmLead((st.alarmLead - 5).coerceAtLeast(20)) },
-                    { st.updateAlarmLead((st.alarmLead + 5).coerceAtMost(180)) })
-                model.snapshot?.let { s -> Export.wakeTime(s, now, st.alarmLead) }?.let { (wake, lesson) ->
-                    Action("Ébresztő: ${KretaDate.dayLabel(wake, weekday = false)} ${KretaDate.time(wake)} (első óra ${KretaDate.time(lesson.start)})") {
-                        msg = Export.setAlarm(ctx, wake, lesson, now)
+                Toggle("Ébresztő az első óra előtt", st.alarmEnabled) { on ->
+                    st.updateAlarmEnabled(on); model.settingsChanged()
+                    if (on && !Scheduler.canExact(ctx) && Build.VERSION.SDK_INT >= 31) {
+                        runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, Uri.parse("package:" + ctx.packageName))) }
                     }
                 }
-                msg?.let { Hint(it, K.highlighter) }
+                Stepper("Ennyivel előtte: ${st.alarmLead} perc", { st.updateAlarmLead((st.alarmLead - 5).coerceAtLeast(20)); model.settingsChanged() },
+                    { st.updateAlarmLead((st.alarmLead + 5).coerceAtMost(180)); model.settingsChanged() })
+                if (st.alarmEnabled) {
+                    Hint(if (st.nextAlarm.isNotEmpty()) "Következő: ${st.nextAlarm}" else "Nincs tanítási nap a következő két hétben.", K.highlighter)
+                    Hint("Minden szinkron után újratervez: ha elmarad az első óra, később csörög.")
+                } else {
+                    model.snapshot?.let { s -> Scheduler.nextWake(s, now, st.alarmLead) }?.let { (wake, lesson) ->
+                        Hint("Legközelebb ${KretaDate.dayLabel(wake, weekday = false)} ${KretaDate.time(wake)}-kor szólna (első óra ${KretaDate.time(lesson.start)}).")
+                    }
+                }
             }
 
             Group("Értesítések") {
-                Toggle("Reggeli összefoglaló", st.morningBrief) { st.updateMorningBrief(it) }
+                Toggle("Reggeli összefoglaló", st.morningBrief) { st.updateMorningBrief(it); model.settingsChanged() }
                 if (st.morningBrief) {
                     val m = st.morningMinutes
-                    Stepper("Időpont: %d:%02d".format(m / 60, m % 60), { st.updateMorningMinutes((m - 15).coerceAtLeast(300)) },
-                        { st.updateMorningMinutes((m + 15).coerceAtMost(600)) })
+                    Stepper("Időpont: %d:%02d".format(m / 60, m % 60), { st.updateMorningMinutes((m - 15).coerceAtLeast(300)); model.settingsChanged() },
+                        { st.updateMorningMinutes((m + 15).coerceAtMost(600)); model.settingsChanged() })
                 }
                 Toggle("Új jegy", st.notifyGrades) { st.updateNotifyGrades(it) }
                 Toggle("Új számonkérés", st.notifyTests) { st.updateNotifyTests(it) }
                 Toggle("Elmaradó óra", st.notifyCancel) { st.updateNotifyCancel(it) }
                 Toggle("Élő óra értesítés (visszaszámláló)", st.liveLesson) { st.updateLiveLesson(it); model.afterDataChange() }
-                Hint("A háttérfrissítés nagyjából óránként fut; a reggeli összefoglaló ezért pár percet késhet.")
+                Hint("Az új jegyekről és dolgozatokról a háttérfrissítés szól, nagyjából óránként.")
             }
 
             Group("Naptár") {
@@ -127,6 +143,9 @@ fun MoreScreen(model: AppModel) {
                 Toggle("Órarend is (2 hét)", includeTimetable) { includeTimetable = it }
                 Action("Exportálás a naptárba (.ics)") {
                     model.snapshot?.let { s -> msg = runCatching { Export.exportCalendar(ctx, s, now, includeTimetable) }.getOrElse { it.message } }
+                }
+                Action("Házik emlékeztetőként (előző este 18:00)") {
+                    model.snapshot?.let { s -> msg = runCatching { Export.exportHomeworkReminders(ctx, s, now, model.doneHomework) }.getOrElse { it.message } }
                 }
                 msg?.let { Hint(it, K.highlighter) }
             }
@@ -143,7 +162,30 @@ fun MoreScreen(model: AppModel) {
                         )
                     }
                 }
+                Text("Alkalmazásikon", style = KFont.body(15.sp), modifier = Modifier.padding(top = 10.dp))
+                Row(Modifier.padding(vertical = 8.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    for ((name, label) in AppIcons.all) {
+                        val on = st.appIcon == name
+                        Column(horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.clickable(role = Role.RadioButton, onClickLabel = label) {
+                                if (!on) { st.updateAppIcon(name); runCatching { AppIcons.apply(ctx, name) } }
+                            }) {
+                            Image(painterResource(AppIcons.preview(name)), contentDescription = label,
+                                modifier = Modifier.size(56.dp).clip(RoundedCornerShape(12.dp))
+                                    .border(3.dp, if (on) LocalAccent.current else Color.Transparent, RoundedCornerShape(12.dp)))
+                            Text(label, style = KFont.note(11.sp, if (on) K.paper else K.pencil), modifier = Modifier.padding(top = 4.dp))
+                        }
+                    }
+                }
                 Toggle("Új jegyek elrejtése, amíg meg nem nézed", st.gradeReveal) { st.updateGradeReveal(it) }
+                val activity = LocalContext.current as? FragmentActivity
+                var lockMsg by remember { mutableStateOf<String?>(null) }
+                Toggle("Zárolás ujjlenyomattal / PIN-kóddal", st.biometricLock) { on ->
+                    if (!on) { st.updateBiometricLock(false); return@Toggle }
+                    if (!Biometric.available(ctx)) { lockMsg = "Előbb állíts be képernyőzárat a telefonon."; return@Toggle }
+                    activity?.let { act -> Biometric.prompt(act, "Zárolás bekapcsolása") { ok -> if (ok) st.updateBiometricLock(true) } }
+                }
+                lockMsg?.let { Hint(it, K.redPen) }
             }
 
             Group("Hibakeresés") {
