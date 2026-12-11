@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -44,6 +45,9 @@ import androidx.compose.ui.graphics.layer.drawLayer
 import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.graphics.luminance
+import androidx.core.view.WindowCompat
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -106,6 +110,17 @@ fun WrappedStory(report: WrappedReport, startIndex: Int, autoplay: Boolean, onCl
     }
 
     BackHandler { onClose() }
+
+    // Status bar icons follow the slide: dark icons on the light slides (paper, yellow, mint, pink).
+    val view = LocalView.current
+    val lightSlide = palette(slides[index].kind, report.archetype).bg.luminance() > 0.45f
+    DisposableEffect(lightSlide) {
+        val window = (view.context as? android.app.Activity)?.window
+        val ctl = window?.let { WindowCompat.getInsetsController(it, view) }
+        ctl?.isAppearanceLightStatusBars = lightSlide
+        ctl?.isAppearanceLightNavigationBars = lightSlide
+        onDispose { ctl?.isAppearanceLightStatusBars = false; ctl?.isAppearanceLightNavigationBars = false }
+    }
 
     LaunchedEffect(index) { progress.snapTo(if (static || !autoplay) 0.35f else 0f) }
     LaunchedEffect(index, paused, autoplay, static) {

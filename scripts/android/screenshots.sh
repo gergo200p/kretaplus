@@ -50,6 +50,25 @@ shot 13-alarm --ez demo true --es demoNow 2026-12-09T05:50 --ez alarmPreview tru
 shot 14-lock --ez demo true --es demoNow $NOW --ez lockPreview true
 shot w20-wrapped-semester --ez demo true --es demoNow $NOW --es wrapped semester --ei wrappedSlide 0
 
+# Home-screen widgets: the app asks the launcher to pin each one; tap "Add to home screen".
+tap_text() { # case-insensitive text of a button on screen
+  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  local b; b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -i "text=\"$1" | grep -o 'bounds="[^"]*"' | head -1 | tr -dc '0-9,[]' | tr '[]' '  ')
+  [ -n "$b" ] || { echo "no '$1' button"; return 1; }
+  set -- $(echo $b | tr ',' ' ')
+  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+for w in homework nexttest today; do
+  adb shell am start -W -n $ACT --ez uitest true --ez demo true --es demoNow $NOW --es pinWidget $w >/dev/null
+  sleep 3
+  tap_text "add to home screen" || tap_text "add automatically" || tap_text "add" || true
+  sleep 2
+done
+adb shell input keyevent KEYCODE_HOME
+sleep 5
+adb exec-out screencap -p > "$OUT/15-widgets.png"
+echo "15-widgets: $(wc -c < "$OUT/15-widgets.png") bytes"
+
 # Tablet layout (side rail): same emulator at a tablet size and density.
 adb shell wm size 1600x2560; adb shell wm density 320
 shot t1-tablet-today --ez demo true --es demoNow $NOW --es startTab today

@@ -65,6 +65,16 @@ class MainActivity : FragmentActivity() {
                     ?.let { "Első óra ${hu.kretaplus.kit.KretaDate.time(it.start)}: ${it.displayName} · ${it.room}" } ?: ""))
         }
         if (e.getBoolean("uitest", false) && e.getBoolean("lockPreview", false)) model.locked = true
+        // Visual QA: ask the launcher to pin a widget (the screenshot script confirms the dialog).
+        e.getString("pinWidget")?.takeIf { e.getBoolean("uitest", false) }?.let { w ->
+            val receiver = when (w) {
+                "nexttest" -> hu.kretaplus.app.widget.NextTestWidgetReceiver::class.java
+                "homework" -> hu.kretaplus.app.widget.HomeworkWidgetReceiver::class.java
+                else -> hu.kretaplus.app.widget.TodayWidgetReceiver::class.java
+            }
+            val awm = android.appwidget.AppWidgetManager.getInstance(this)
+            if (awm.isRequestPinAppWidgetSupported) awm.requestPinAppWidget(android.content.ComponentName(this, receiver), null, null)
+        }
     }
 
     override fun onStart() {

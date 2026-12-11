@@ -299,6 +299,7 @@ fun OutlineButton(text: String, modifier: Modifier = Modifier, color: Color = K.
     val shape = RoundedCornerShape(3.dp)
     Text(
         text, style = KFont.body(13.sp, color, FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
         modifier = modifier.clip(shape).border(1.5.dp, color, shape).clickable(role = Role.Button, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 8.dp),
     )

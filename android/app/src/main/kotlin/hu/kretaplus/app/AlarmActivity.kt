@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -62,7 +63,7 @@ class AlarmActivity : ComponentActivity() {
                     Spacer(Modifier.weight(1f))
                     SlabButton("Leállítás") { Scheduler.stopRinging(this@AlarmActivity); finish() }
                     Spacer(Modifier.height(12.dp))
-                    OutlineButton("Szundi 5 perc") { Scheduler.snooze(this@AlarmActivity); finish() }
+                    OutlineButton("Szundi 5 perc", Modifier.fillMaxWidth()) { Scheduler.snooze(this@AlarmActivity); finish() }
                 }
             }
         }
