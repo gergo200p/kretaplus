@@ -1,0 +1,22 @@
+<?xml version='1.0' encoding='UTF-8' standalone='yes' ?
+<hierarchy rotation="0"
+<node index="0" text="" resource-id="" class="android.widget.FrameLayout" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]"
+<node index="0" text="" resource-id="" class="android.widget.LinearLayout" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]"
+<node index="0" text="" resource-id="android:id/content" class="android.widget.FrameLayout" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]"
+<node index="0" text="" resource-id="" class="B0.D0" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]"
+<node index="0" text="" resource-id="" class="android.view.View" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,0][1080,2400]"
+<node index="0" text="" resource-id="" class="android.view.View" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[21,142][170,268]"
+<node index="0" text="Mégse" resource-id="" class="android.widget.TextView" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[53,184][149,225]" /
+<node index="1" text="" resource-id="" class="android.widget.Button" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[21,163][170,246]" /
+</node
+<node index="1" text="KRÉTA belépés" resource-id="" class="android.widget.TextView" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[202,178][463,232]" /
+<node index="2" text="" resource-id="" class="a1.r" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,273][1080,2400]"
+<node NAF="true" index="0" text="" resource-id="" class="android.webkit.WebView" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="true" enabled="true" focusable="true" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[0,273][1080,2400]" /
+</node
+<node index="3" text="Betöltés…" resource-id="" class="android.widget.TextView" package="hu.kretaplus.app" content-desc="" checkable="false" checked="false" clickable="false" enabled="true" focusable="false" focused="false" scrollable="false" long-clickable="false" password="false" selected="false" bounds="[467,1248][614,1288]" /
+</node
+</node
+</node
+</node
+</node
+</hierarchy
