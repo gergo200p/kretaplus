@@ -240,7 +240,7 @@ jobs:
             if [ ! -f "$D/ci.jks" ]; then
               head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$D/pass"
               keytool -genkeypair -v -keystore "$D/ci.jks" -alias kretaplus -keyalg RSA -keysize 3072 -validity 10000 \
-                -storepass "$(cat "$D/pass")" -keypass "$(cat "$D/pass")" -dname "CN=Kreta+ CI, O=Kreta+" >/dev/null
+                -storepass "$(cat "$D/pass")" -keypass "$(cat "$D/pass")" -dname "CN=KretaPlus CI, O=KretaPlus"
               echo "Generated a new CI signing key."
             fi
             echo "::add-mask::$(cat "$D/pass")"
