@@ -68,6 +68,9 @@ adb shell input keyevent KEYCODE_HOME
 sleep 5
 adb exec-out screencap -p > "$OUT/15-widgets.png"
 echo "15-widgets: $(wc -c < "$OUT/15-widgets.png") bytes"
+adb shell input swipe 900 1300 120 1300 300
+sleep 3
+adb exec-out screencap -p > "$OUT/16-widgets-page2.png"
 
 # Tablet layout (side rail): same emulator at a tablet size and density.
 adb shell wm size 1600x2560; adb shell wm density 320

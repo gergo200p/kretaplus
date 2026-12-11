@@ -27,6 +27,19 @@ Demo mode, from the CI simulator run (full set on the [`screenshots`](../../tree
 | Pokoli hét | Személyiség | Összegzés (kaparós) | Félév Wrapped |
 
 
+### Android
+
+Demo mode on the CI emulator (full set on the [`screenshots-android`](../../tree/screenshots-android) branch).
+
+| <img src="docs/screenshots-android/a-today.jpg" width="190" alt="Ma"> | <img src="docs/screenshots-android/a-grades.jpg" width="190" alt="Jegyek"> | <img src="docs/screenshots-android/a-widget.jpg" width="190" alt="Widget"> | <img src="docs/screenshots-android/a-alarm.jpg" width="190" alt="Okos ébresztő"> |
+|---|---|---|---|
+| Ma | Jegyek | Kezdőképernyő-widget | Okos ébresztő |
+
+| <img src="docs/screenshots-android/a-w-intro.jpg" width="190" alt="Év Wrapped"> | <img src="docs/screenshots-android/a-w-personality.jpg" width="190" alt="Személyiség"> | <img src="docs/screenshots-android/a-tests.jpg" width="190" alt="Számonkérés"> | <img src="docs/screenshots-android/a-tablet.jpg" width="190" alt="Tablet"> |
+|---|---|---|---|
+| Év Wrapped | Személyiség | Számonkérés-radar | Tablet (oldalsáv) |
+
+
 ## Repository layout
 
 | Path | What |
