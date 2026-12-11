@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 108dp adaptive canvas, safe zone 66dp. A paper slip with a red-pen "K" and a highlighter plus. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:rotation="-4" android:pivotX="54" android:pivotY="54">
+        <path android:fillColor="#000000" android:fillAlpha="0.35"
+            android:pathData="M29,33 L79,33 L79,80 L29,80 Z" />
+        <path android:fillColor="#F2EDE3"
+            android:pathData="M29,30 L79,30 L79,77 L29,77 Z" />
+        <path android:strokeColor="#E5322D" android:strokeWidth="1.2"
+            android:pathData="M37,30 L37,77" />
+        <path android:strokeColor="#121110" android:strokeWidth="6.5" android:strokeLineCap="round" android:strokeLineJoin="round"
+            android:pathData="M45,40 L45,68 M62,40 L46,55 L63,68" />
+        <path android:strokeColor="#E5322D" android:strokeWidth="5" android:strokeLineCap="round"
+            android:pathData="M70,44 L70,58 M63,51 L77,51" />
+    </group>
+</vector>

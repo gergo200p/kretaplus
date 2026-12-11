@@ -197,3 +197,146 @@ jobs:
           git add -A
           git commit -qm "Screenshots for ${{ github.sha }} (run ${{ github.run_id }})"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots:screenshots
+
+  android:
+    name: Android APK (core tests + signed release build)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Core tests (KretaKit for Kotlin)
+        run: ./gradlew --no-daemon :kretakit:test 2>&1 | tee ../android-core.log
+      # One signing key for every build so the APK installs as an update. It comes from the
+      # KRETAPLUS_KEYSTORE_B64 secret if the owner adds one; otherwise CI makes one once and keeps it
+      # in the Actions cache (never in git). See README → Android.
+      - name: Restore signing key
+        id: keycache
+        uses: actions/cache@v4
+        with:
+          path: ~/.kretaplus-signing
+          key: kretaplus-android-signing-v1
+      - name: Prepare signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.KRETAPLUS_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KRETAPLUS_KEYSTORE_PASSWORD }}
+        run: |
+          D="$HOME/.kretaplus-signing"; mkdir -p "$D"
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > "$D/secret.jks"
+            echo "KRETAPLUS_KEYSTORE=$D/secret.jks" >> $GITHUB_ENV
+            echo "KRETAPLUS_KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> $GITHUB_ENV
+            echo "Using the keystore from secrets."
+          else
+            if [ ! -f "$D/ci.jks" ]; then
+              head -c 24 /dev/urandom | base64 | tr -dc 'A-Za-z0-9' > "$D/pass"
+              keytool -genkeypair -v -keystore "$D/ci.jks" -alias kretaplus -keyalg RSA -keysize 3072 -validity 10000 \
+                -storepass "$(cat "$D/pass")" -keypass "$(cat "$D/pass")" -dname "CN=Kreta+ CI, O=Kreta+" >/dev/null
+              echo "Generated a new CI signing key."
+            fi
+            echo "::add-mask::$(cat "$D/pass")"
+            echo "KRETAPLUS_KEYSTORE=$D/ci.jks" >> $GITHUB_ENV
+            echo "KRETAPLUS_KEYSTORE_PASSWORD=$(cat "$D/pass")" >> $GITHUB_ENV
+          fi
+          echo "KRETAPLUS_KEY_ALIAS=kretaplus" >> $GITHUB_ENV
+      - name: Build release APK
+        run: |
+          set -o pipefail
+          ./gradlew --no-daemon :app:assembleRelease 2>&1 | tee ../android-build.log
+          cp app/build/outputs/apk/release/app-release.apk ../KretaPlus.apk
+          ls -la ../KretaPlus.apk
+          "$ANDROID_HOME"/build-tools/$(ls "$ANDROID_HOME"/build-tools | sort -V | tail -1)/apksigner verify --print-certs ../KretaPlus.apk | grep -E "Signer|SHA-256" | head -3
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KretaPlus-apk
+          path: KretaPlus.apk
+      - name: Publish APK release (android-latest)
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete android-latest --yes --cleanup-tag || true
+          gh release create android-latest KretaPlus.apk --prerelease --target "$GITHUB_SHA" \
+            --title "Kréta+ Android (latest build)" \
+            --notes "Android build of ${GITHUB_SHA::7} from ${GITHUB_REF_NAME}. Open this link on the phone to install: https://github.com/${GITHUB_REPOSITORY}/releases/download/android-latest/KretaPlus.apk (see README → Android)."
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: android-logs
+          path: |
+            android-core.log
+            android-build.log
+          if-no-files-found: ignore
+      - name: Summary
+        if: always()
+        working-directory: .
+        run: |
+          echo '### Android' >> $GITHUB_STEP_SUMMARY
+          grep -E "tests completed|FAILED|BUILD (SUCCESSFUL|FAILED)" android-core.log | tail -5 | sed 's/^/    /' >> $GITHUB_STEP_SUMMARY || true
+          grep -E "^e: |BUILD (SUCCESSFUL|FAILED)" android-build.log | head -60 | sed 's/^/    /' >> $GITHUB_STEP_SUMMARY || true
+          [ -f KretaPlus.apk ] && echo "Artifact: **KretaPlus.apk** ($(du -h KretaPlus.apk | cut -f1))" >> $GITHUB_STEP_SUMMARY || true
+
+  android-screenshots:
+    name: Android visual QA (emulator, demo mode)
+    runs-on: ubuntu-latest
+    needs: android
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: KretaPlus-apk
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Screenshots
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          profile: pixel_7
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: ./scripts/android/screenshots.sh KretaPlus.apk screenshots-android-out
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-android
+          path: |
+            screenshots-android-out
+            crash.log
+          if-no-files-found: ignore
+      - name: Push to screenshots-android branch
+        if: always()
+        run: |
+          [ -n "$(ls screenshots-android-out 2>/dev/null)" ] || exit 0
+          cd screenshots-android-out
+          {
+            echo "# Kréta+ Android visual QA screenshots"
+            echo
+            echo "Build: ${{ github.sha }} · run ${{ github.run_id }} · $(date -u +%Y-%m-%dT%H:%MZ) · demo mode, fake data"
+            echo
+            for f in *.png; do echo "### $f"; echo "<img src=\"$f\" width=\"300\">"; echo; done
+          } > README.md
+          git init -q -b screenshots-android
+          git config user.name "kretaplus-ci"
+          git config user.email "ci@users.noreply.github.com"
+          git add -A
+          git commit -qm "Android screenshots for ${{ github.sha }} (run ${{ github.run_id }})"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" screenshots-android:screenshots-android

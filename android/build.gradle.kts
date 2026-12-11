@@ -12,7 +12,6 @@ buildscript {
         if (!hasProperty("core-only")) {
             classpath("com.android.tools.build:gradle:8.11.1")
             classpath("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.2.21")
-            classpath("app.cash.paparazzi:paparazzi-gradle-plugin:1.3.5")
         }
     }
 }

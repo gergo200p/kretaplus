@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="ink">#FF121110</color>
+    <color name="paper">#FFF2EDE3</color>
+    <color name="red_pen">#FFE5322D</color>
+    <color name="highlighter">#FFF4E04D</color>
+</resources>

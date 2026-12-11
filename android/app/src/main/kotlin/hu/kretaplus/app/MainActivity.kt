@@ -1,0 +1,71 @@
+package hu.kretaplus.app
+
+import android.Manifest
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import android.provider.Settings as SystemSettings
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.graphics.toArgb
+import hu.kretaplus.app.design.K
+import hu.kretaplus.app.ui.KretaPlusRoot
+
+/**
+ * Single activity. Debug/screenshot extras mirror the iOS UI-test launch arguments:
+ * `--ez demo true --es demoNow 2026-12-09T10:12 --es startTab grades --ez uitest true
+ *  --es route subject:matematika --es wrapped year --ei wrappedSlide 3 --ez loginScreen true`.
+ */
+class MainActivity : ComponentActivity() {
+    private val model get() = KretaPlusApp.model(this)
+    private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(K.ink.toArgb()),
+            navigationBarStyle = SystemBarStyle.dark(K.inkRaised.toArgb()),
+        )
+        super.onCreate(savedInstanceState)
+        if (model.phase == AppModel.Phase.Loading) model.bootstrap()
+        if (savedInstanceState == null) applyExtras(intent)
+        val animationsOff = runCatching {
+            SystemSettings.Global.getFloat(contentResolver, SystemSettings.Global.ANIMATOR_DURATION_SCALE, 1f) == 0f
+        }.getOrDefault(false)
+        setContent { KretaPlusRoot(model, staticMotion = animationsOff) }
+        if (Build.VERSION.SDK_INT >= 33 && !model.isUiTest) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        applyExtras(intent)
+    }
+
+    private fun applyExtras(i: Intent?) {
+        val e = i?.extras ?: return
+        if (e.isEmpty) return
+        model.applyLaunchOptions(
+            demo = e.getBoolean("demo", false),
+            demoNow = e.getString("demoNow"),
+            startTab = e.getString("startTab"),
+            uiTest = e.getBoolean("uitest", false),
+            loginScreen = e.getBoolean("loginScreen", false),
+            wrapped = e.getString("wrapped"),
+            wrappedSlide = e.getInt("wrappedSlide", 0),
+            route = e.getString("route"),
+            inbox = e.getString("inboxSection"),
+        )
+    }
+
+    override fun onResume() {
+        super.onResume()
+        model.didBecomeActive()
+    }
+
+    override fun onStop() {
+        super.onStop()
+        model.didEnterBackground()
+    }
+}
