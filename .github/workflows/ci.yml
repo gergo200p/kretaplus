@@ -216,6 +216,16 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
       - name: Core tests (KretaKit for Kotlin)
         run: ./gradlew --no-daemon :kretakit:test 2>&1 | tee ../android-core.log
+      # Live check against the real KRÉTA servers with a made-up account (no real data): the
+      # public school list plus the whole login flow, expecting "wrong password". Informational:
+      # KRÉTA may filter non-Hungarian IPs, so it never fails the build.
+      - name: Live KRÉTA probe (made-up account)
+        continue-on-error: true
+        env:
+          KRETA_LIVE_PROBE: "1"
+        run: |
+          ./gradlew --no-daemon :kretakit:test --tests '*LiveProbeTests*' --rerun 2>&1 | tail -25
+          { echo "### Live KRÉTA probe"; echo '```'; cat kretakit/build/live-probe.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       # One signing key for every build so the APK installs as an update. It comes from the
       # KRETAPLUS_KEYSTORE_B64 secret if the owner adds one; otherwise CI makes one once and keeps it
       # in the Actions cache (never in git). See README → Android.
@@ -313,7 +323,9 @@ jobs:
           profile: pixel_7
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: ./scripts/android/screenshots.sh KretaPlus.apk screenshots-android-out
+          script: |
+            ./scripts/android/screenshots.sh KretaPlus.apk screenshots-android-out
+            ./scripts/android/functional.sh screenshots-android-out/functional
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -333,6 +345,10 @@ jobs:
             echo "Build: ${{ github.sha }} · run ${{ github.run_id }} · $(date -u +%Y-%m-%dT%H:%MZ) · demo mode, fake data"
             echo
             for f in *.png; do echo "### $f"; echo "<img src=\"$f\" width=\"300\">"; echo; done
+            if [ -f functional/functional.txt ]; then
+              echo "## Functional test (on the emulator)"; echo; echo '```'; cat functional/functional.txt; echo '```'; echo
+              for f in functional/*.png; do echo "### $f"; echo "<img src=\"$f\" width=\"300\">"; echo; done
+            fi
           } > README.md
           git init -q -b screenshots-android
           git config user.name "kretaplus-ci"

@@ -65,6 +65,7 @@ class MainActivity : FragmentActivity() {
                     ?.let { "Első óra ${hu.kretaplus.kit.KretaDate.time(it.start)}: ${it.displayName} · ${it.room}" } ?: ""))
         }
         if (e.getBoolean("uitest", false) && e.getBoolean("lockPreview", false)) model.locked = true
+        if (e.getBoolean("uitest", false)) FunctionalQa.run(this, model, e)
         // Visual QA: ask the launcher to pin a widget (the screenshot script confirms the dialog).
         e.getString("pinWidget")?.takeIf { e.getBoolean("uitest", false) }?.let { w ->
             val receiver = when (w) {

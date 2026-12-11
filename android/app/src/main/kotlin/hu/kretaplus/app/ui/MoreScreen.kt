@@ -116,6 +116,12 @@ fun MoreScreen(model: AppModel) {
                 if (st.alarmEnabled) {
                     Hint(if (st.nextAlarm.isNotEmpty()) "Következő: ${st.nextAlarm}" else "Nincs tanítási nap a következő két hétben.", K.highlighter)
                     Hint("Minden szinkron után újratervez: ha elmarad az első óra, később csörög.")
+                    if (!Scheduler.canFullScreen(ctx) && Build.VERSION.SDK_INT >= 34) {
+                        Hint("A telefon most nem engedi, hogy az ébresztő teljes képernyőn jelenjen meg (csak értesítésként szól).", K.redPen)
+                        Action("Teljes képernyős ébresztő engedélyezése") {
+                            runCatching { ctx.startActivity(Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + ctx.packageName))) }
+                        }
+                    }
                 } else {
                     model.snapshot?.let { s -> Scheduler.nextWake(s, now, st.alarmLead) }?.let { (wake, lesson) ->
                         Hint("Legközelebb ${KretaDate.dayLabel(wake, weekday = false)} ${KretaDate.time(wake)}-kor szólna (első óra ${KretaDate.time(lesson.start)}).")

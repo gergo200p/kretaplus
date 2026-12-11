@@ -103,8 +103,16 @@ object Scheduler {
         runCatching {
             if (canExact(ctx)) am(ctx).setAlarmClock(AlarmManager.AlarmClockInfo(atMillis, show), op)
             else am(ctx).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, op)
-        }
+            android.util.Log.i("KretaPlus", "alarm scheduled in ${(atMillis - System.currentTimeMillis() + 500) / 1000} s (exact=${canExact(ctx)})")
+        }.onFailure { android.util.Log.w("KretaPlus", "alarm not scheduled: $it") }
     }
+
+    /** Functional test only: the real alarm broadcast [seconds] from now, through the same AlarmManager path. */
+    fun testAlarm(ctx: Context, seconds: Int) = setAlarm(ctx, System.currentTimeMillis() + seconds * 1000L, pi(ctx, ACTION_ALARM, 16), null)
+
+    /** Android 14+: the full-screen alarm page needs this special permission (Settings → Apps → Kréta+). */
+    fun canFullScreen(ctx: Context): Boolean =
+        Build.VERSION.SDK_INT < 34 || ctx.getSystemService(NotificationManager::class.java)?.canUseFullScreenIntent() != false
 
     fun snooze(ctx: Context, minutes: Int = 5) {
         NotificationManagerCompat.from(ctx).cancel(ALARM_NOTIFICATION)

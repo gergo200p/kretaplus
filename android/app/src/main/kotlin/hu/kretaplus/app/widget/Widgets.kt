@@ -1,6 +1,15 @@
 package hu.kretaplus.app.widget
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Paint
+import android.graphics.Typeface
+import android.util.TypedValue
+import androidx.compose.ui.graphics.toArgb
+import androidx.core.content.res.ResourcesCompat
+import androidx.glance.Image
+import androidx.glance.ImageProvider
+import androidx.glance.LocalContext
 import android.os.SystemClock
 import android.widget.RemoteViews
 import androidx.compose.runtime.Composable
@@ -38,7 +47,6 @@ import androidx.glance.layout.height
 import androidx.glance.layout.padding
 import androidx.glance.layout.size
 import androidx.glance.layout.width
-import androidx.glance.text.FontFamily
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextDecoration
@@ -58,18 +66,45 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.time.Instant
 
-// Füzetmixtape tokens for RemoteViews (widgets can't load the app's fonts, so headings use the
-// system condensed face).
+// Füzetmixtape tokens for RemoteViews. Widgets can't use custom fonts in text views, so the big
+// display texts (headings, numbers, times) are drawn with the app's own condensed face into
+// bitmaps; small body text stays live text in the system face.
 private val Ink = Color(0xFF121110)
 private val Paper = Color(0xFFF2EDE3)
 private val Red = Color(0xFFE5322D)
 private val Yellow = Color(0xFFF4E04D)
 private fun c(color: Color) = ColorProvider(color)
-private val Condensed = FontFamily("sans-serif-condensed")
-private fun display(size: TextUnit, color: Color) = TextStyle(color = c(color), fontSize = size, fontWeight = FontWeight.Bold, fontFamily = Condensed)
 private fun body(size: TextUnit, color: Color, bold: Boolean = false, strike: Boolean = false) =
     TextStyle(color = c(color), fontSize = size, fontWeight = if (bold) FontWeight.Bold else FontWeight.Normal,
         textDecoration = if (strike) TextDecoration.LineThrough else null)
+
+/** Draws [text] (lines split on \n) with the app's display font; returns the bitmap and its size in dp. */
+private fun displayBitmap(ctx: Context, text: String, sizeSp: Float, color: Color): Pair<Bitmap, DpSize> {
+    val dm = ctx.resources.displayMetrics
+    val tf = runCatching { ResourcesCompat.getFont(ctx, R.font.kreta_condensed_extrabold) }.getOrNull()
+        ?: Typeface.create("sans-serif-condensed", Typeface.BOLD)
+    val p = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        typeface = tf
+        textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sizeSp, dm)
+        this.color = color.toArgb()
+    }
+    val lines = text.split("\n")
+    val fm = p.fontMetrics
+    val lineH = (fm.descent - fm.ascent) * 0.9f
+    val w = (lines.maxOf { p.measureText(it) } + 2f).toInt().coerceAtLeast(1)
+    val h = (lineH * (lines.size - 1) + fm.descent - fm.ascent + 1f).toInt().coerceAtLeast(1)
+    val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+    val canvas = android.graphics.Canvas(bmp)
+    lines.forEachIndexed { i, l -> canvas.drawText(l, 0f, -fm.ascent + i * lineH, p) }
+    return bmp to DpSize((w / dm.density).dp, (h / dm.density).dp)
+}
+
+/** A display-font text for widgets (an image with the text as its content description). */
+@Composable
+private fun DisplayText(text: String, sizeSp: Float, color: Color) {
+    val (bmp, s) = displayBitmap(LocalContext.current, text, sizeSp, color)
+    Image(ImageProvider(bmp), contentDescription = text, modifier = GlanceModifier.size(s.width, s.height))
+}
 
 /** Data the widgets read, straight from the app's cached snapshot. */
 private data class WidgetData(val snapshot: Snapshot?, val now: Instant, val done: Set<String>)
@@ -149,12 +184,12 @@ private fun ColumnScope.SmallToday(ctx: Context, d: WidgetData, current: Lesson?
         next != null -> {
             val label = if (KretaDate.isSameDay(next.start, d.now)) "KÖVETKEZŐ" else KretaDate.dayLabel(next.start).uppercase()
             Text(label, style = body(11.sp, Yellow, bold = true), maxLines = 1)
-            Text(KretaDate.time(next.start), style = display(42.sp, Paper), maxLines = 1)
+            DisplayText(KretaDate.time(next.start), 42f, Paper)
             SubjectChip(next)
             Text(next.room, style = body(12.sp, Paper.copy(alpha = 0.7f)), maxLines = 1)
         }
         d.snapshot == null -> Text("Nyisd meg a Kréta+-t a belépéshez.", style = body(13.sp, Paper))
-        else -> Text("Mára\nennyi.", style = display(36.sp, Paper))
+        else -> DisplayText("Mára\nennyi.", 36f, Paper)
     }
 }
 
@@ -204,7 +239,7 @@ private fun NextTestContent(d: WidgetData) {
     val days = t?.let { KretaDate.daysBetween(d.now, it.date) }
     Column(GlanceModifier.fillMaxSize().background(Yellow).padding(12.dp).cornerRadius(16.dp).clickable(actionStartActivity<MainActivity>())) {
         Text("DOLGOZAT", style = body(11.sp, Ink.copy(alpha = 0.6f), bold = true))
-        Text(when (days) { null -> "–"; 0 -> "MA"; else -> "$days" }, style = display(58.sp, Red), maxLines = 1)
+        DisplayText(when (days) { null -> "–"; 0 -> "MA"; else -> "$days" }, 58f, Red)
         if (days != null && days > 0) Text("nap múlva", style = body(11.sp, Ink, bold = true))
         Spacer(GlanceModifier.defaultWeight())
         Text(t?.subject?.name ?: "Semmi a láthatáron", style = body(14.sp, Ink, bold = true), maxLines = 1)
@@ -244,7 +279,7 @@ private fun HomeworkContent(d: WidgetData) {
     val items: List<Homework> = (d.snapshot?.homework ?: emptyList()).filter { it.dueAt >= KretaDate.startOfDay(d.now) }.sortedBy { it.dueAt }
     Column(GlanceModifier.fillMaxSize().background(Paper).padding(12.dp).cornerRadius(16.dp)) {
         Row(GlanceModifier.fillMaxWidth().clickable(actionStartActivity<MainActivity>()), verticalAlignment = Alignment.CenterVertically) {
-            Text("Házi", style = display(22.sp, Ink), modifier = GlanceModifier.defaultWeight())
+            Box(GlanceModifier.defaultWeight()) { DisplayText("Házi", 24f, Ink) }
             Text("${items.count { it.id !in d.done }} nyitott", style = body(11.sp, Red, bold = true))
         }
         Spacer(GlanceModifier.height(4.dp))
