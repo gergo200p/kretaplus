@@ -9,3 +9,5 @@
 -dontwarn org.conscrypt.**
 -dontwarn org.bouncycastle.**
 -dontwarn org.openjsse.**
+# Glance instantiates widget action callbacks by class name (reflection): keep them whole.
+-keep class * implements androidx.glance.appwidget.action.ActionCallback { <init>(); *; }

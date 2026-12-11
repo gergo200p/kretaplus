@@ -109,14 +109,16 @@ else
   r=$(boxes 'text="[^"]+ · ' | awk -v y="$hy" '$2 >= y' | head -1)
   set -- $r; RX=$(( ($1 + $3) / 2 )); RY=$(( ($2 + $4) / 2 ))
   log "      widget sor koppintás: $RX,$RY (fejléc alja: $hy)"
-  adb shell input tap $RX $RY; sleep 5
-  n1=$(count); keep widget-after; shot f03-widget-ticked
+  adb logcat -c; adb shell input tap $RX $RY; sleep 5
+  n1=$(count)
+  adb logcat -d | grep -iE "glance|ActionCallback|ClassNotFound|NoSuchMethod|KretaPlus" | tail -15 > "$OUT/widget-logcat.txt"; keep widget-after; shot f03-widget-ticked
   if [ "$n1" = "$((n0 - 1))" ]; then pass "widget: házi kipipálva a kezdőképernyőn ($n0 → $n1 nyitott)"; else fail "widget koppintás: $n0 → ${n1:-?} nyitott (várt: $((n0 - 1)))"; fi
   adb shell input tap $RX $RY; sleep 5
   n2=$(count)
   if [ "$n2" = "$n0" ]; then pass "widget: pipa visszavonva ($n1 → $n2)"; else fail "widget visszavonás: $n1 → ${n2:-?} (várt: $n0)"; fi
   boxes 'content-desc="Házi"' | head -1 | grep -q . && pass "widget fejléc az app saját betűjével (kép, akadálymentes felirattal: Házi)" || warn "a Házi fejléc képe nem látszik a UI-fában"
   adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 2
+  dump; keep widget-after-stop
   if tap '[0-9]+ nyitott'; then
     sleep 4
     resumed | grep -q MainActivity && pass "widget fejléc megnyitja az appot" || fail "widget fejléc: nem nyílt meg az app ($(resumed))"
@@ -247,8 +249,9 @@ tap_nth() { # tap the Nth on-screen node matching an ERE
 EDIT='class="android.widget.EditText"'
 dump; keep login
 if tap_nth "$EDIT" 1; then
-  adb shell input text Budapest; sleep 4
-  dump; keep login-search
+  adb shell input text Budapest; sleep 3
+  for _ in $(seq 1 40); do dump; grep -q "Iskolák betöltése" "$TMP/ui.txt" || break; sleep 2; done   # the list download can take a while
+  keep login-search
   picked=0
   if c=$(center 'Budapest · [A-Za-z0-9]+'); then adb shell input tap $c; picked=1; pass "élő KRÉTA: az iskolalista megjött"
   elif grep -q "Az iskolalista most nem érhető el" "$TMP/ui.txt"; then
