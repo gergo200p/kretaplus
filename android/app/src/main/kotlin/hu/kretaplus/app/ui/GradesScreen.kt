@@ -207,7 +207,7 @@ private fun TrendChart(summary: SubjectSummary, color: Color, modifier: Modifier
         fun x(ms: Long) = (left + (ms - t0) / (t1 - t0) * w).toFloat()
         val grid = K.pencil.copy(alpha = 0.25f)
         val label = android.graphics.Paint().apply {
-            color = android.graphics.Color.argb(150, 140, 135, 125); textSize = 10.dp.toPx(); isAntiAlias = true
+            this.color = android.graphics.Color.argb(150, 140, 135, 125); textSize = 10.dp.toPx(); isAntiAlias = true
             textAlign = android.graphics.Paint.Align.RIGHT
         }
         for (v in 1..5) {
