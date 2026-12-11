@@ -109,14 +109,28 @@ private fun DisplayText(text: String, sizeSp: Float, color: Color) {
 /** Data the widgets read, straight from the app's cached snapshot. */
 private data class WidgetData(val snapshot: Snapshot?, val now: Instant, val done: Set<String>)
 
-private suspend fun load(ctx: Context): WidgetData = withContext(Dispatchers.Main) {
+/** Makes sure the shared model is loaded (the app process may have just started for the widget). */
+private suspend fun ensureLoaded(ctx: Context) = withContext(Dispatchers.Main) {
     val model = KretaPlusApp.model(ctx)
     if (model.phase == AppModel.Phase.Loading) model.bootstrap()
-    WidgetData(model.snapshot, Instant.now(), model.doneHomework)
+}
+
+/**
+ * Read inside the widget's composition: the model's snapshot and the done-homework set are Compose
+ * state, so a tick on the widget (or any sync) recomposes the running widget session with fresh data.
+ */
+@Composable
+private fun widgetData(ctx: Context): WidgetData {
+    val model = KretaPlusApp.model(ctx)
+    Widgets.version.intValue // bumped by refresh(): re-reads the clock in a running session too
+    return WidgetData(model.snapshot, Instant.now(), model.doneHomework)
 }
 
 object Widgets {
+    val version = androidx.compose.runtime.mutableIntStateOf(0)
+
     suspend fun refresh(ctx: Context) {
+        androidx.compose.runtime.snapshots.Snapshot.withMutableSnapshot { version.intValue++ }
         runCatching {
             TodayWidget().updateAll(ctx)
             NextTestWidget().updateAll(ctx)
@@ -131,8 +145,8 @@ class TodayWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(DpSize(120.dp, 120.dp), DpSize(260.dp, 120.dp), DpSize(260.dp, 260.dp)))
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = load(context)
-        provideContent { TodayContent(context, d) }
+        ensureLoaded(context)
+        provideContent { TodayContent(context, widgetData(context)) }
     }
 }
 
@@ -226,8 +240,8 @@ private fun countdown(ctx: Context, end: Instant, now: Instant): RemoteViews =
 class NextTestWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Single
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = load(context)
-        provideContent { NextTestContent(d) }
+        ensureLoaded(context)
+        provideContent { NextTestContent(widgetData(context)) }
     }
 }
 
@@ -252,8 +266,8 @@ private fun NextTestContent(d: WidgetData) {
 class HomeworkWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Responsive(setOf(DpSize(260.dp, 120.dp), DpSize(260.dp, 260.dp)))
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val d = load(context)
-        provideContent { HomeworkContent(d) }
+        ensureLoaded(context)
+        provideContent { HomeworkContent(widgetData(context)) }
     }
 }
 

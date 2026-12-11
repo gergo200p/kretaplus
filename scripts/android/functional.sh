@@ -117,8 +117,7 @@ else
   n2=$(count)
   if [ "$n2" = "$n0" ]; then pass "widget: pipa visszavonva ($n1 → $n2)"; else fail "widget visszavonás: $n1 → ${n2:-?} (várt: $n0)"; fi
   boxes 'content-desc="Házi"' | head -1 | grep -q . && pass "widget fejléc az app saját betűjével (kép, akadálymentes felirattal: Házi)" || warn "a Házi fejléc képe nem látszik a UI-fában"
-  adb shell input keyevent KEYCODE_HOME; sleep 2
-  dump; keep widget-header
+  dump; keep widget-header   # still on the widget's home-screen page
   if tap '[0-9]+ nyitott'; then
     sleep 4
     resumed | grep -q MainActivity && pass "widget fejléc megnyitja az appot" || fail "widget fejléc: nem nyílt meg az app ($(resumed))"
