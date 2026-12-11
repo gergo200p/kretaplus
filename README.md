@@ -1,6 +1,6 @@
 # Kréta+
 
-A native iOS client for the Hungarian KRÉTA school system, built to feel like a premium consumer app, with two Wrapped editions: **Év Wrapped** and **Félév Wrapped**. The UI is in Hungarian.
+A native iOS client — and an Android twin ([Android](#android-apk)) — for the Hungarian KRÉTA school system, built to feel like a premium consumer app, with two Wrapped editions: **Év Wrapped** and **Félév Wrapped**. The UI is in Hungarian.
 
 The design concept is **Füzetmixtape**: a school notebook crossed with a mixtape. It uses grid and lined paper, red-pen circled grades, correction tape for substitutions, highlighter for "now", washi tape and grain. See [DESIGN.md](DESIGN.md) and [MOTION.md](MOTION.md).
 
@@ -37,7 +37,8 @@ Demo mode, from the CI simulator run (full set on the [`screenshots`](../../tree
 | `Shared/` | Code compiled into both the app and the widget extension (App Group store, subject palette, intents, activity attributes). |
 | `UITests/` | XCUITest screenshot suite for the visual QA loop (demo mode). |
 | `project.yml` | XcodeGen spec. The `.xcodeproj` is generated in CI and never committed. |
-| `.github/workflows/ci.yml` | Linux KretaKit tests → macOS (Xcode 26) KretaKit tests + unsigned IPA → simulator screenshots pushed to the `screenshots` branch. |
+| `android/` | Android app (Kotlin, Jetpack Compose). `kretakit/` is the Kotlin port of KretaKit (pure JVM, same fake-KRÉTA tests); `app/` is the Compose UI with the same Füzetmixtape design. |
+| `.github/workflows/ci.yml` | Linux KretaKit tests → macOS (Xcode 26) KretaKit tests + unsigned IPA → simulator screenshots pushed to the `screenshots` branch. In parallel: Android core tests → signed APK (release `android-latest`) → emulator screenshots pushed to the `screenshots-android` branch. |
 
 ## Features
 
@@ -99,6 +100,18 @@ Status legend: ✅ built · ⚠️ built with a limitation (explained) · ⏭️
 
 Your credentials are stored only in the iPhone Keychain (`AfterFirstUnlockThisDeviceOnly`). Nothing is sent anywhere except to KRÉTA's own servers.
 
+## Android (APK)
+
+Install straight from the phone, no computer needed:
+
+1. On the Android phone, open <https://github.com/gergo200p/kretaplus/releases/download/android-latest/KretaPlus.apk> (every green CI run replaces it).
+2. When the download finishes, tap it. Android asks to allow installs from this source (Chrome / Files): allow it once, then tap **Telepítés / Install**. Play Protect may warn about an unknown developer, because the app is not from the Play Store: choose **Install anyway**.
+3. Open Kréta+, search for your school and log in (or tap **Demó mód**). New builds install over the old one as an update, keeping your login.
+
+Requires Android 8.0 or newer. Credentials are encrypted with a key held in the Android Keystore and kept in app-private storage that is excluded from backups; they only ever go to KRÉTA's own servers.
+
+What the Android version has: everything on the Ma / Jegyek / Számonkérés / Füzet / Több tabs (study list, revision plans, what-if grades, test radar, notes and photos per test, homework check-off, absences, messages), both Wrapped editions with sharing, the KRÉTA-page web login and the headless login with silent re-login, the debug log, local notifications (new grades, new tests, cancellations, morning brief, an ongoing "current lesson" notification with a countdown), calendar export and the smart alarm. Android screenshots: [`screenshots-android`](../../tree/screenshots-android) branch.
+
 ## Sending a debug log
 
 **Több → Debug napló** lists every request and response (method, URL, status, timing, body excerpt), plus the sync history and token-recovery events.
@@ -150,3 +163,16 @@ These are calls made autonomously, as the SPEC asked:
 - **Login on KRÉTA's own page as a fallback (after a real-device report).** On a real iPhone the headless login answered "wrong username or password" for credentials that work in the official app. Maintained clients (KRETEN, whose login comes from Firka) no longer post the form in the background: they open the hosted `idp.e-kreta.hu/Account/Login` page in a web view with the Android client id, intercept the redirect to `…/oauthredirect?code=…&state=…`, check the state, and exchange the code. Kréta+ now does the same behind "Belépés a KRÉTA saját oldalán": a non-persistent `WKWebView`, a fresh PKCE pair per attempt, and only KRÉTA hosts inside the sheet. The headless login stays as the first option because it keeps silent re-login working. Its errors are no longer all reported as a wrong password: only KRÉTA's own error message on the login page counts as one; a bounce back to the login page or a 400/403 is a "protocol" error that points to the KRÉTA-page login. A web-login account stores no password, so when its refresh token dies the app asks for the KRÉTA page again instead of failing silently. The client id is now `kreta-ellenorzo-student-mobile-android` for both flows.
 - **The debug log is reachable from the login screen.** Without it, a failed school list or login before the first sign-in left nothing to send.
 - **Revision plans are anchored to the announcement day.** The plan used to be recomputed from today, so every morning restarted at step one ("Füzet átfutása"). Now day 1 is the day the test was announced (or the start of the 3–6 day window), and the steps stay put: the notebook pass on day 1, the quick review the day before. The latest step that wasn't ticked off shows up on Today as "elmaradt" until the test is over; only one per test, so installing the app a week before a témazáró doesn't greet you with a wall of missed rows.
+
+### Android decisions
+
+- **A Kotlin port, not a cross-platform rewrite.** `android/kretakit` mirrors KretaKit file by file (auth, PKCE, sync, logic, demo year, Wrapped engine and copy) with the same fake-KRÉTA tests (48), so both apps behave the same. The UI is Jetpack Compose with the Füzetmixtape tokens, the same Bricolage Grotesque instances and hand-drawn pen strokes.
+- **Versions:** Kotlin 2.2, Android Gradle Plugin 8.11, Compose BOM 2025.06, compile/target SDK 35, min SDK 26 (Android 8.0, needed for the Keystore AES-GCM key and adaptive icons).
+- **The APK is built only in CI.** The core module builds anywhere (`./gradlew -Pcore-only :kretakit:test`), the app needs the Android SDK.
+- **Signing:** one stable key, so new builds install as updates. If the repository secrets `KRETAPLUS_KEYSTORE_B64` (base64 of a .jks with alias `kretaplus`) and `KRETAPLUS_KEYSTORE_PASSWORD` exist, CI uses them. Otherwise CI generates a key once and keeps it in the GitHub Actions cache (never in git). GitHub drops a cache that is unused for 7 days; if that happens a new key is generated and the next APK has to be installed after uninstalling the old one. Adding the secrets avoids that.
+- **Separate release tag `android-latest`,** because the iOS job recreates `latest` on every run.
+- **Screenshots come from a real emulator** (API 34, Pixel 7 profile) driven by launch extras (`--ez demo true --es demoNow … --es startTab … --es route … --es wrapped year --ei wrappedSlide N`), the Android twin of the iOS UI-test arguments. Animations are off there, so every animation shows its final frame.
+- **Background refresh:** WorkManager, hourly, only with a network. Android may delay it on battery saver. The morning brief is sent by the first refresh after the chosen time.
+- **Smart alarm** uses the system Clock app (`ACTION_SET_ALARM`), which only takes a time of day, so it is offered for the next 24 hours only.
+- **Calendar:** an `.ics` export opened in the calendar app (or shared), instead of writing into calendars directly, which would need calendar permissions.
+- **Skipped on Android:** home-screen widgets, the biometric lock and alternate app icons. They are iOS extras that need a lot of separate Android code; the core features came first.
