@@ -67,19 +67,19 @@ tap_text() { # tap the first on-screen element whose text starts with one of the
   done
   echo "no pin dialog button found"; return 1
 }
-for w in homework nexttest today; do
+n=0
+for w in nexttest homework today; do
+  n=$((n + 1))
   adb shell am start -W -n $ACT --ez uitest true --ez demo true --es demoNow $NOW --es pinWidget $w >/dev/null
   sleep 2
   tap_text "add to home screen" "add automatically" "add" || true
   sleep 3
+  adb shell input keyevent KEYCODE_HOME
+  sleep 4
+  adb exec-out screencap -p > "$OUT/15-widget-$n-$w.png"
+  echo "15-widget-$n-$w: $(wc -c < "$OUT/15-widget-$n-$w.png") bytes"
 done
-adb shell input keyevent KEYCODE_HOME
-sleep 5
-adb exec-out screencap -p > "$OUT/15-widgets.png"
-echo "15-widgets: $(wc -c < "$OUT/15-widgets.png") bytes"
-adb shell input swipe 900 1300 120 1300 300
-sleep 3
-adb exec-out screencap -p > "$OUT/16-widgets-page2.png"
+adb shell dumpsys appwidget | grep -E "provider=|hu.kretaplus" | head -20
 
 # Tablet layout (side rail): same emulator at a tablet size and density.
 adb shell wm size 1600x2560; adb shell wm density 320
