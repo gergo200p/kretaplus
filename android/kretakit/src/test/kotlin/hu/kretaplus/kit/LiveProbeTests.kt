@@ -34,6 +34,9 @@ class LiveProbeTests {
                 if (e !is AuthError.InvalidCredentials) fail("várt: InvalidCredentials, kapott: $e")
                 line("OK: a teljes belépési folyamat lefutott, a KRÉTA a jelszót utasította el")
             }
+        } catch (t: Throwable) {
+            line("HIBA: $t")
+            throw t
         } finally {
             out.parentFile?.mkdirs(); out.writeText(report.toString())
         }

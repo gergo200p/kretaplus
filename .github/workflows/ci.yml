@@ -224,7 +224,8 @@ jobs:
         env:
           KRETA_LIVE_PROBE: "1"
         run: |
-          ./gradlew --no-daemon :kretakit:test --tests '*LiveProbeTests*' --rerun 2>&1 | tail -25
+          ./gradlew --no-daemon :kretakit:test --tests '*LiveProbeTests*' --rerun 2>&1 | grep -E "live-probe:|LiveProbe|BUILD" || true
+          cat kretakit/build/live-probe.txt 2>/dev/null || true
           { echo "### Live KRÉTA probe"; echo '```'; cat kretakit/build/live-probe.txt 2>/dev/null; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
       # One signing key for every build so the APK installs as an update. It comes from the
       # KRETAPLUS_KEYSTORE_B64 secret if the owner adds one; otherwise CI makes one once and keeps it

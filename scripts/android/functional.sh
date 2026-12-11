@@ -170,6 +170,38 @@ if scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && tap '="Zárolás ujjl
   adb shell input text 1234; adb shell input keyevent 66; sleep 4
   shot f09-unlocked
   if has "ZÁROLVA"; then fail "zárolás: helyes PIN után is zárva"; else pass "zárolás: helyes PIN-nel feloldva"; fi
+
+  # Fingerprint: enroll a virtual finger in the emulator's Settings, then unlock with a touch.
+  adb shell am start -a android.settings.FINGERPRINT_ENROLL >/dev/null 2>&1 || adb shell am start -a android.settings.SECURITY_SETTINGS >/dev/null
+  sleep 3
+  enrolled=0
+  for i in $(seq 1 40); do
+    if adb shell dumpsys fingerprint 2>/dev/null | grep -qE '"count":[1-9]'; then enrolled=1; break; fi
+    dump
+    if grep -qiE 'password="true"|Re-enter your PIN|Confirm your PIN|Enter your PIN' "$TMP/ui.txt" && ! grep -qiE 'text="(Touch|Lift|Put your finger|Keep)' "$TMP/ui.txt"; then
+      adb shell input text 1234; adb shell input keyevent 66; sleep 2; continue
+    fi
+    tapped=0
+    for b in "Done" "I agree" "Agree" "More" "Next" "Start" "Continue" "OK"; do
+      if c=$(center "text=\"$b\""); then adb shell input tap $c; tapped=1; break; fi
+    done
+    adb -e emu finger touch 1 >/dev/null 2>&1; sleep 1
+    [ "$tapped" = 1 ] && sleep 1
+  done
+  shot f10-fingerprint-enroll
+  if [ "$enrolled" = 1 ]; then
+    pass "ujjlenyomat regisztrálva az emulátorban"
+    adb shell input keyevent KEYCODE_HOME
+    adb shell am force-stop $PKG
+    adb shell am start -W -n $ACT >/dev/null; sleep 4
+    shot f11-fingerprint-prompt
+    if has "ZÁROLVA"; then pass "zárolás: hidegindításkor zárva (ujjlenyomat-kérés)"; else fail "zárolás: nem zárt le (ujjlenyomat)"; fi
+    adb -e emu finger touch 1 >/dev/null 2>&1; sleep 4
+    shot f12-fingerprint-unlocked
+    if has "ZÁROLVA"; then fail "ujjlenyomat: nem oldotta fel"; else pass "zárolás: ujjlenyomattal feloldva"; fi
+  else
+    warn "ujjlenyomat: a regisztráció az emulátor Beállításaiban nem sikerült, csak a PIN-út tesztelt"
+  fi
   launch --ez uitest true --ez demo true --es demoNow $NOW --es startTab more
   scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && tap '="Zárolás ujjlenyomattal / PIN-kóddal'; sleep 1
 else
@@ -201,14 +233,14 @@ if tap '="Iskola neve, városa vagy azonosítója"'; then
       if grep -q "hibás a felhasználónév" "$TMP/ui.txt"; then verdict=ok; break; fi
       if grep -q "nem sikerült belépni" "$TMP/ui.txt"; then verdict=$(grep -o 'text="A háttérben[^"]*"' "$TMP/ui.txt" | head -1); break; fi
     done
-    shot f10-login-live
+    shot f13-login-live
     if [ "$verdict" = ok ]; then pass "élő KRÉTA: az appból indított belépés végigment, a KRÉTA a kitalált jelszót utasította el"
     else warn "élő KRÉTA belépés: ${verdict:-nincs válasz 40 s alatt} (lehet földrajzi szűrés a CI gépre)"; fi
-    if tap '="Belépés a KRÉTA saját oldalán'; then sleep 10; shot f11-kreta-page
+    if tap '="Belépés a KRÉTA saját oldalán'; then sleep 10; shot f14-kreta-page
       resumed | grep -q MainActivity && pass "a KRÉTA saját belépőoldala megnyílt az appban" || fail "KRÉTA oldal: az app nem fut"
     fi
   else
-    warn "élő KRÉTA: nem jött meg az iskolalista ($(grep -o 'text="Az iskolalista[^"]*"' "$TMP/ui.txt" | head -1))"; shot f10-login-live
+    warn "élő KRÉTA: nem jött meg az iskolalista ($(grep -o 'text="Az iskolalista[^"]*"' "$TMP/ui.txt" | head -1))"; shot f13-login-live
   fi
 else
   fail "a belépőképernyő nem jelent meg"
