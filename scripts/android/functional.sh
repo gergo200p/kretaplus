@@ -58,6 +58,8 @@ scroll_to() { # scroll the current screen until a node matches the ERE
   done
   return 1
 }
+lock_on() { grep -A1 'Zárolás ujjlenyomattal' "$TMP/ui.txt" | grep -q 'checkable="true" checked="true"'; }
+locked_now() { grep -qE 'ZÁROLVA|Kréta\+ feloldása' "$TMP/ui.txt"; }   # our lock page or the system prompt with our title
 resumed() { adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" | head -1; }
 launch() { adb shell am start -W -n $ACT "$@" >/dev/null; sleep 3; }
 wake() { adb shell input keyevent KEYCODE_WAKEUP; adb shell wm dismiss-keyguard >/dev/null 2>&1; sleep 1; }
@@ -87,6 +89,11 @@ for id in next-lesson next-test homework; do
 done
 
 # ——— 3. Home-screen widget: tick a homework on the widget itself ———
+# Fresh home screen first: the Today widget's live countdown (pinned by screenshots.sh) ticks every
+# second, and uiautomator cannot read a screen that never goes idle.
+HOMEPKG=$(adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME | tail -1 | cut -d/ -f1 | tr -d '\r')
+log "      kezdőképernyő: $HOMEPKG (alaphelyzetbe állítva)"
+adb shell pm clear "$HOMEPKG" >/dev/null; adb shell input keyevent KEYCODE_HOME; sleep 6
 adb shell am start -W -n $ACT --ez uitest true --ez demo true --es demoNow $NOW --es pinWidget homework >/dev/null
 sleep 2
 tap 'text="(Add to home screen|Add automatically|Add)"' || warn "nem találtam a widget-hozzáadás gombot"
@@ -177,15 +184,15 @@ if scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && tap '="Zárolás ujjl
   sleep 3; dump; keep lock-enable-prompt; shot f07-lock-enable-prompt
   adb shell input text 1234; adb shell input keyevent 66; sleep 3
   dump; keep lock-after-pin
-  if grep -E 'Zárolás ujjlenyomattal' "$TMP/ui.txt" | grep -q 'checked="true"'; then pass "zárolás bekapcsolva (a rendszer PIN-kérése után)"; else fail "zárolás: a kapcsoló nem kapcsolt be a PIN után"; fi
+  if lock_on; then pass "zárolás bekapcsolva (a rendszer PIN-kérése után)"; else fail "zárolás: a kapcsoló nem kapcsolt be a PIN után"; fi
   # Cold start like a user: no test flags → the app locks and asks right away.
   adb shell am force-stop $PKG
   adb shell am start -W -n $ACT >/dev/null; sleep 4
   shot f08-lock-prompt; dump; keep lock-cold-start
-  if grep -qF "ZÁROLVA" "$TMP/ui.txt"; then pass "zárolás: hidegindításkor zárva, a rendszer PIN-t kér"; else fail "zárolás: nem zárt le indításkor"; fi
+  if locked_now; then pass "zárolás: hidegindításkor zárva, a rendszer PIN-t kér"; else fail "zárolás: nem zárt le indításkor"; fi
   adb shell input text 1234; adb shell input keyevent 66; sleep 4
-  shot f09-unlocked
-  if has "ZÁROLVA"; then fail "zárolás: helyes PIN után is zárva"; else pass "zárolás: helyes PIN-nel feloldva"; fi
+  shot f09-unlocked; dump; keep lock-unlocked
+  if locked_now || ! grep -q 'text="Jegyek"' "$TMP/ui.txt"; then fail "zárolás: helyes PIN után sem látszik az app"; else pass "zárolás: helyes PIN-nel feloldva, az app tartalma látszik"; fi
 
   # Fingerprint: enroll a virtual finger in the emulator's Settings, then unlock with a touch.
   adb shell am start -a android.settings.FINGERPRINT_ENROLL >/dev/null 2>&1 || adb shell am start -a android.settings.SECURITY_SETTINGS >/dev/null
@@ -211,16 +218,16 @@ if scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && tap '="Zárolás ujjl
     adb shell input keyevent KEYCODE_HOME
     adb shell am force-stop $PKG
     adb shell am start -W -n $ACT >/dev/null; sleep 4
-    shot f11-fingerprint-prompt
-    if has "ZÁROLVA"; then pass "zárolás: hidegindításkor zárva (ujjlenyomat-kérés)"; else fail "zárolás: nem zárt le (ujjlenyomat)"; fi
+    shot f11-fingerprint-prompt; dump; keep fingerprint-prompt
+    if locked_now; then pass "zárolás: hidegindításkor zárva (ujjlenyomat-kérés)"; else fail "zárolás: nem zárt le (ujjlenyomat)"; fi
     adb -e emu finger touch 1 >/dev/null 2>&1; sleep 4
-    shot f12-fingerprint-unlocked
-    if has "ZÁROLVA"; then fail "ujjlenyomat: nem oldotta fel"; else pass "zárolás: ujjlenyomattal feloldva"; fi
+    shot f12-fingerprint-unlocked; dump; keep fingerprint-unlocked
+    if locked_now || ! grep -q 'text="Jegyek"' "$TMP/ui.txt"; then fail "ujjlenyomat: nem oldotta fel"; else pass "zárolás: ujjlenyomattal feloldva"; fi
   else
     warn "ujjlenyomat: a regisztráció az emulátor Beállításaiban nem sikerült, csak a PIN-út tesztelt"
   fi
   launch --ez uitest true --ez demo true --es demoNow $NOW --es startTab more
-  if scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && grep -E 'Zárolás ujjlenyomattal' "$TMP/ui.txt" | grep -q 'checked="true"'; then
+  if scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && lock_on; then
     tap '="Zárolás ujjlenyomattal / PIN-kóddal'; sleep 1
   fi
 else
@@ -240,33 +247,37 @@ tap_nth() { # tap the Nth on-screen node matching an ERE
 EDIT='class="android.widget.EditText"'
 dump; keep login
 if tap_nth "$EDIT" 1; then
-  adb shell input text Budapest; sleep 3
-  dump
-  if c=$(center 'Budapest · [A-Za-z0-9]+'); then adb shell input tap $c; picked=1
-  elif b=$(boxes "$EDIT" | head -1) && [ -n "$b" ]; then
-    set -- $b; adb shell input tap 540 $(( $4 + 90 )); picked=1   # first result row, right under the search field
-  else picked=0; fi
+  adb shell input text Budapest; sleep 4
+  dump; keep login-search
+  picked=0
+  if c=$(center 'Budapest · [A-Za-z0-9]+'); then adb shell input tap $c; picked=1; pass "élő KRÉTA: az iskolalista megjött"
+  elif grep -q "Az iskolalista most nem érhető el" "$TMP/ui.txt"; then
+    warn "élő KRÉTA: az iskolalista nem érhető el erről a gépről (az app a kézi kód mezőt kínálja)"
+    tap_nth "$EDIT" 2 && adb shell input text klik000000001 && adb shell input keyevent KEYCODE_BACK && sleep 1 && tap '="Tovább"' && picked=1
+  fi
   if [ "$picked" = 1 ]; then
-    sleep 2
-    dump; keep login-step2
+    sleep 2; dump; keep login-step2
+    grep -q "2. Belépés" "$TMP/ui.txt" && pass "belépés: iskola kiválasztva, jön a felhasználónév/jelszó" || fail "belépés: nem jutott a 2. lépésre"
     tap_nth "$EDIT" 1 && adb shell input text "kretaplus-probe-$RANDOM"
     adb shell input keyevent KEYCODE_BACK; sleep 1
     tap_nth "$EDIT" 2 && adb shell input text "Probe$RANDOM$RANDOM"
-    adb shell input keyevent 66
+    adb shell input keyevent KEYCODE_BACK; sleep 1
+    tap '="Belépés"'
     verdict=""
-    for _ in $(seq 1 20); do
+    for _ in $(seq 1 25); do
       sleep 2; dump
       if grep -q "hibás a felhasználónév" "$TMP/ui.txt"; then verdict=ok; break; fi
-      if grep -q "nem sikerült belépni" "$TMP/ui.txt"; then verdict=$(grep -o 'text="A háttérben[^"]*"' "$TMP/ui.txt" | head -1); break; fi
+      if grep -q "nem sikerült belépni" "$TMP/ui.txt"; then verdict=$(grep -oE 'text="A háttérben[^"]*"' "$TMP/ui.txt" | head -1); break; fi
     done
     shot f13-login-live; keep login-result
     if [ "$verdict" = ok ]; then pass "élő KRÉTA: az appból indított belépés végigment, a KRÉTA a kitalált jelszót utasította el"
-    else warn "élő KRÉTA belépés: ${verdict:-nincs válasz 40 s alatt} (lehet földrajzi szűrés a CI gépre)"; fi
-    if tap '="Belépés a KRÉTA saját oldalán'; then sleep 10; shot f14-kreta-page
-      resumed | grep -q MainActivity && pass "a KRÉTA saját belépőoldala megnyílt az appban" || fail "KRÉTA oldal: az app nem fut"
+    elif [ -n "$verdict" ]; then pass "belépés: a hibát érthetően kiírja és felkínálja a KRÉTA saját oldalát"; warn "élő KRÉTA válasz: $verdict"
+    else fail "belépés: 50 s alatt semmi visszajelzés"; fi
+    if tap '="Belépés a KRÉTA saját oldalán'; then sleep 12; shot f14-kreta-page; dump; keep kreta-page
+      resumed | grep -q MainActivity && pass "a KRÉTA saját belépőoldala megnyílt az appban (WebView)" || fail "KRÉTA oldal: az app nem fut"
     fi
   else
-    warn "élő KRÉTA: nem jött meg az iskolalista ($(grep -o 'text="Az iskolalista[^"]*"' "$TMP/ui.txt" | head -1))"; shot f13-login-live
+    fail "belépés: nem lehetett iskolát választani"
   fi
 else
   fail "a belépőképernyő nem jelent meg"
