@@ -263,7 +263,9 @@ private val HomeworkIdKey = ActionParameters.Key<String>("homeworkId")
 
 class ToggleHomeworkAction : ActionCallback {
     override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) {
-        val id = parameters[HomeworkIdKey] ?: return
+        val id = parameters[HomeworkIdKey]
+        android.util.Log.i("KretaPlus", "widget: homework tick ${id != null}")
+        if (id == null) return
         withContext(Dispatchers.Main) {
             val model = KretaPlusApp.model(context)
             if (model.phase == AppModel.Phase.Loading) model.bootstrap()
