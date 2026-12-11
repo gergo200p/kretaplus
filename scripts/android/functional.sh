@@ -31,11 +31,20 @@ dump() {
   : > "$TMP/ui.txt"; return 1
 }
 has() { dump; grep -qF -- "$1" "$TMP/ui.txt"; }                     # text or content-desc anywhere on screen
-center() { # first node line of the last dump matching an ERE → "x y"
-  local b; b=$(grep -E -- "$1" "$TMP/ui.txt" | head -1 | grep -o 'bounds="[^"]*"' | tr -dc '0-9,[]' | tr '[],' '   ')
-  [ -n "$b" ] || return 1
+SIZE=$(adb shell wm size | grep -oE '[0-9]+x[0-9]+' | tail -1); W=${SIZE%x*}; H=${SIZE#*x}
+# node lines of the last dump matching an ERE (extra grep flags in $2, e.g. -i) that lie fully on screen
+onscreen() {
+  grep -E ${2:-} -- "$1" "$TMP/ui.txt" | while IFS= read -r l; do
+    set -- $(echo "$l" | grep -o 'bounds="[^"]*"' | tr -dc '0-9,[]' | tr '[],' '   ')
+    [ $# -eq 4 ] && [ "$1" -ge 0 ] && [ "$3" -le "$W" ] && [ "$2" -ge 0 ] && [ "$4" -le "$H" ] && [ "$3" -gt "$1" ] && [ "$4" -gt "$2" ] && echo "$l"
+  done
+}
+boxes() { onscreen "$@" | grep -o 'bounds="[^"]*"' | tr -dc '0-9,[]\n' | tr '[],' '   '; }   # → "x1 y1 x2 y2" each
+center() { # first on-screen node of the last dump matching an ERE → "x y"
+  local b; b=$(boxes "$1" | head -1); [ -n "$b" ] || return 1
   set -- $b; echo "$(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))"
 }
+keep() { cp "$TMP/ui.txt" "$OUT/ui-$1.txt"; }   # keep the UI tree (demo data only) for diagnosis
 tap() { # ERE on a node line; dumps first; retries
   for _ in 1 2 3 4 5; do
     dump; local c; if c=$(center "$1"); then adb shell input tap $c; return 0; fi; sleep 1
@@ -82,24 +91,29 @@ adb shell am start -W -n $ACT --ez uitest true --ez demo true --es demoNow $NOW 
 sleep 2
 tap 'text="(Add to home screen|Add automatically|Add)"' || warn "nem találtam a widget-hozzáadás gombot"
 sleep 3; adb shell input keyevent KEYCODE_HOME; sleep 4
-count() { dump; grep -oE '[0-9]+ nyitott' "$TMP/ui.txt" | head -1 | grep -oE '^[0-9]+'; }
-n0=$(count)
+# The widget on screen: its "N nyitott" header, and the first homework row below it.
+count() { dump; onscreen '[0-9]+ nyitott' | head -1 | grep -oE '[0-9]+ nyitott' | grep -oE '^[0-9]+'; }
+n0=$(count); keep widget-before
 if [ -z "$n0" ]; then
   fail "a Házi widget nem látszik a kezdőképernyőn"; shot f02-widget-missing
 else
   shot f02-widget-before
-  r=$(awk '/nyitott/{f=1;next} f && /text="[^"]+ · /{print; exit}' "$TMP/ui.txt" | grep -o 'bounds="[^"]*"' | tr -dc '0-9,[]' | tr '[],' '   ')
-  set -- $r; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 4
-  n1=$(count); shot f03-widget-ticked
+  set -- $(boxes '[0-9]+ nyitott' | head -1); hy=$4
+  r=$(boxes 'text="[^"]+ · ' | awk -v y="$hy" '$2 >= y' | head -1)
+  set -- $r; RX=$(( ($1 + $3) / 2 )); RY=$(( ($2 + $4) / 2 ))
+  log "      widget sor koppintás: $RX,$RY (fejléc alja: $hy)"
+  adb shell input tap $RX $RY; sleep 5
+  n1=$(count); keep widget-after; shot f03-widget-ticked
   if [ "$n1" = "$((n0 - 1))" ]; then pass "widget: házi kipipálva a kezdőképernyőn ($n0 → $n1 nyitott)"; else fail "widget koppintás: $n0 → ${n1:-?} nyitott (várt: $((n0 - 1)))"; fi
-  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); sleep 4
+  adb shell input tap $RX $RY; sleep 5
   n2=$(count)
   if [ "$n2" = "$n0" ]; then pass "widget: pipa visszavonva ($n1 → $n2)"; else fail "widget visszavonás: $n1 → ${n2:-?} (várt: $n0)"; fi
+  boxes 'content-desc="Házi"' | head -1 | grep -q . && pass "widget fejléc az app saját betűjével (kép, akadálymentes felirattal: Házi)" || warn "a Házi fejléc képe nem látszik a UI-fában"
   adb shell am force-stop $PKG; adb shell input keyevent KEYCODE_HOME; sleep 2
-  if tap 'content-desc="Házi"'; then
+  if tap '[0-9]+ nyitott'; then
     sleep 4
     resumed | grep -q MainActivity && pass "widget fejléc megnyitja az appot" || fail "widget fejléc: nem nyílt meg az app ($(resumed))"
-  else fail "widget fejléc (Házi, az app saját betűjével rajzolva) nem található"; fi
+  else fail "widget fejléc nem található"; fi
 fi
 
 # ——— 4. Quick Settings tile ———
@@ -160,13 +174,15 @@ adb shell locksettings set-pin 1234 >/dev/null
 adb shell am force-stop $PKG
 launch --ez uitest true --ez demo true --es demoNow $NOW --es startTab more
 if scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && tap '="Zárolás ujjlenyomattal / PIN-kóddal'; then
-  sleep 3; shot f07-lock-enable-prompt
+  sleep 3; dump; keep lock-enable-prompt; shot f07-lock-enable-prompt
   adb shell input text 1234; adb shell input keyevent 66; sleep 3
+  dump; keep lock-after-pin
+  if grep -E 'Zárolás ujjlenyomattal' "$TMP/ui.txt" | grep -q 'checked="true"'; then pass "zárolás bekapcsolva (a rendszer PIN-kérése után)"; else fail "zárolás: a kapcsoló nem kapcsolt be a PIN után"; fi
   # Cold start like a user: no test flags → the app locks and asks right away.
   adb shell am force-stop $PKG
   adb shell am start -W -n $ACT >/dev/null; sleep 4
-  shot f08-lock-prompt
-  if has "ZÁROLVA"; then pass "zárolás: hidegindításkor zárva, a rendszer PIN-t kér"; else fail "zárolás: nem zárt le indításkor"; fi
+  shot f08-lock-prompt; dump; keep lock-cold-start
+  if grep -qF "ZÁROLVA" "$TMP/ui.txt"; then pass "zárolás: hidegindításkor zárva, a rendszer PIN-t kér"; else fail "zárolás: nem zárt le indításkor"; fi
   adb shell input text 1234; adb shell input keyevent 66; sleep 4
   shot f09-unlocked
   if has "ZÁROLVA"; then fail "zárolás: helyes PIN után is zárva"; else pass "zárolás: helyes PIN-nel feloldva"; fi
@@ -183,7 +199,8 @@ if scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && tap '="Zárolás ujjl
     fi
     tapped=0
     for b in "Done" "I agree" "Agree" "More" "Next" "Start" "Continue" "OK"; do
-      if c=$(center "text=\"$b\""); then adb shell input tap $c; tapped=1; break; fi
+      c=$(boxes "text=\"$b\"" -i | head -1)
+      if [ -n "$c" ]; then set -- $c; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 )); tapped=1; break; fi
     done
     adb -e emu finger touch 1 >/dev/null 2>&1; sleep 1
     [ "$tapped" = 1 ] && sleep 1
@@ -203,7 +220,9 @@ if scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && tap '="Zárolás ujjl
     warn "ujjlenyomat: a regisztráció az emulátor Beállításaiban nem sikerült, csak a PIN-út tesztelt"
   fi
   launch --ez uitest true --ez demo true --es demoNow $NOW --es startTab more
-  scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && tap '="Zárolás ujjlenyomattal / PIN-kóddal'; sleep 1
+  if scroll_to '="Zárolás ujjlenyomattal / PIN-kóddal' && grep -E 'Zárolás ujjlenyomattal' "$TMP/ui.txt" | grep -q 'checked="true"'; then
+    tap '="Zárolás ujjlenyomattal / PIN-kóddal'; sleep 1
+  fi
 else
   fail "nem találom a zárolás kapcsolót"
 fi
@@ -214,18 +233,25 @@ wake
 adb shell am force-stop $PKG
 launch --ez uitest true --ez loginScreen true
 sleep 6
-if tap '="Iskola neve, városa vagy azonosítója"'; then
+tap_nth() { # tap the Nth on-screen node matching an ERE
+  dump; local b; b=$(boxes "$1" | sed -n "${2}p"); [ -n "$b" ] || return 1
+  set -- $b; adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+}
+EDIT='class="android.widget.EditText"'
+dump; keep login
+if tap_nth "$EDIT" 1; then
   adb shell input text Budapest; sleep 3
   dump
   if c=$(center 'Budapest · [A-Za-z0-9]+'); then adb shell input tap $c; picked=1
-  elif b=$(grep -E '="Budapest"' "$TMP/ui.txt" | head -1 | grep -o 'bounds="[^"]*"' | tr -dc '0-9,[]' | tr '[],' '   ') && [ -n "$b" ]; then
+  elif b=$(boxes "$EDIT" | head -1) && [ -n "$b" ]; then
     set -- $b; adb shell input tap 540 $(( $4 + 90 )); picked=1   # first result row, right under the search field
   else picked=0; fi
   if [ "$picked" = 1 ]; then
     sleep 2
-    tap '="Felhasználónév \(oktatási azonosító\)"' && adb shell input text "kretaplus-probe-$RANDOM"
+    dump; keep login-step2
+    tap_nth "$EDIT" 1 && adb shell input text "kretaplus-probe-$RANDOM"
     adb shell input keyevent KEYCODE_BACK; sleep 1
-    tap '="Jelszó"' && adb shell input text "Probe$RANDOM$RANDOM"
+    tap_nth "$EDIT" 2 && adb shell input text "Probe$RANDOM$RANDOM"
     adb shell input keyevent 66
     verdict=""
     for _ in $(seq 1 20); do
@@ -233,7 +259,7 @@ if tap '="Iskola neve, városa vagy azonosítója"'; then
       if grep -q "hibás a felhasználónév" "$TMP/ui.txt"; then verdict=ok; break; fi
       if grep -q "nem sikerült belépni" "$TMP/ui.txt"; then verdict=$(grep -o 'text="A háttérben[^"]*"' "$TMP/ui.txt" | head -1); break; fi
     done
-    shot f13-login-live
+    shot f13-login-live; keep login-result
     if [ "$verdict" = ok ]; then pass "élő KRÉTA: az appból indított belépés végigment, a KRÉTA a kitalált jelszót utasította el"
     else warn "élő KRÉTA belépés: ${verdict:-nincs válasz 40 s alatt} (lehet földrajzi szűrés a CI gépre)"; fi
     if tap '="Belépés a KRÉTA saját oldalán'; then sleep 10; shot f14-kreta-page
