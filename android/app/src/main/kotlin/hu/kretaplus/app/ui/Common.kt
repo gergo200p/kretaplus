@@ -1,5 +1,9 @@
 package hu.kretaplus.app.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -67,12 +71,14 @@ fun DetailPage(onBack: () -> Unit, kind: PageKind = PageKind.Grid, content: @Com
 
 @Composable
 fun BackRow(onBack: () -> Unit, label: String = "Vissza") {
-    Row(
-        Modifier.padding(start = 8.dp, top = 6.dp).clickable(role = Role.Button, onClickLabel = label, onClick = onBack).padding(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+    // Round ink button, like the iOS navigation back button.
+    Box(
+        Modifier.padding(start = 16.dp, top = 8.dp).size(44.dp).clip(CircleShape).background(K.inkRaised)
+            .border(1.dp, K.paper.copy(alpha = 0.10f), CircleShape)
+            .clickable(role = Role.Button, onClickLabel = label, onClick = onBack),
+        contentAlignment = Alignment.Center,
     ) {
         PenGlyph(Glyph.Back, K.paper, Modifier.size(22.dp))
-        Text(label, style = KFont.note(13.sp, K.paper))
     }
 }
 

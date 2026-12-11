@@ -1,6 +1,11 @@
 package hu.kretaplus.app.ui
 
 import androidx.activity.compose.BackHandler
+import hu.kretaplus.app.design.hardShadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.border
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -137,29 +142,31 @@ private fun SideRail(model: AppModel) {
     }
 }
 
-/** Bottom bar: ink strip, pen-drawn glyphs, the selected tab underlined in the accent colour. */
+/**
+ * Floating capsule tab bar (the iOS 26 tab bar's shape, without its glass): solid ink, a hairline
+ * edge, the selected tab on a lighter pill with its glyph in the accent colour.
+ */
 @Composable
 private fun TabBar(model: AppModel, modifier: Modifier) {
     val accent = LocalAccent.current
+    val capsule = RoundedCornerShape(percent = 50)
     Row(
-        modifier.fillMaxWidth().background(K.inkRaised)
-            .drawBehind { drawLine(K.pencil.copy(alpha = 0.3f), Offset(0f, 0f), Offset(size.width, 0f), 1.dp.toPx()) }
-            .navigationBarsPadding().height(64.dp),
+        modifier.navigationBarsPadding().padding(horizontal = 18.dp).padding(bottom = 8.dp).fillMaxWidth().height(64.dp)
+            .hardShadow(capsule, dy = 4.dp, alpha = 0.45f).clip(capsule).background(K.inkRaised)
+            .border(1.dp, K.paper.copy(alpha = 0.10f), capsule).padding(4.dp),
         horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically,
     ) {
         for (t in AppTab.entries) {
             val on = model.tab == t
-            val color = if (on) accent else K.paper.copy(alpha = 0.6f)
-            val glyph = glyphFor(t)
+            val color = if (on) accent else K.paper.copy(alpha = 0.85f)
             Column(
-                Modifier.weight(1f).semantics { selected = on }.clickable(role = Role.Tab, onClickLabel = t.label) { model.select(t) }.padding(vertical = 8.dp),
-                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp),
+                Modifier.weight(1f).fillMaxHeight().clip(capsule).background(if (on) K.paper.copy(alpha = 0.10f) else Color.Transparent)
+                    .semantics { selected = on }.clickable(role = Role.Tab, onClickLabel = t.label) { model.select(t) },
+                horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
             ) {
-                PenGlyph(glyph, color, Modifier.size(24.dp))
-                Text(t.label, style = KFont.note(11.sp, color), maxLines = 1,
-                    modifier = Modifier.drawBehind {
-                        if (on) drawRect(accent.copy(alpha = 0.9f), topLeft = Offset(0f, size.height - 2.dp.toPx()), size = Size(size.width, 2.dp.toPx()))
-                    })
+                PenGlyph(glyphFor(t), color, Modifier.size(24.dp))
+                Spacer(Modifier.height(2.dp))
+                Text(t.label, style = KFont.note(10.sp, if (on) accent else K.paper.copy(alpha = 0.85f)), maxLines = 1)
             }
         }
     }

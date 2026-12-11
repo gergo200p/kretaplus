@@ -33,6 +33,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -198,16 +199,23 @@ private fun TrendChart(summary: SubjectSummary, color: Color, modifier: Modifier
     val drawn = rememberDrawOn(800, 0, key = summary.subject.key)
     val grades = summary.grades.filter { it.countsInAverage }
     Canvas(modifier.semantics { contentDescription = "Átlag alakulása" }) {
-        val left = 22.dp.toPx(); val w = size.width - left; val h = size.height - 18.dp.toPx()
+        val left = 22.dp.toPx(); val right = 16.dp.toPx(); val w = size.width - left - right; val h = size.height - 18.dp.toPx()
         fun y(v: Double) = (h - (v - 0.6) / 4.8 * h).toFloat()
         val dates = (summary.trend.map { it.date } + grades.map { it.date }).map { it.toEpochMilli() }
         if (dates.isEmpty()) return@Canvas
         val t0 = dates.min().toDouble(); val t1 = max(t0 + 1, dates.max().toDouble())
         fun x(ms: Long) = (left + (ms - t0) / (t1 - t0) * w).toFloat()
         val grid = K.pencil.copy(alpha = 0.25f)
-        for (v in 1..5) drawLine(grid, Offset(left, y(v.toDouble())), Offset(size.width, y(v.toDouble())), 0.6.dp.toPx())
+        val label = android.graphics.Paint().apply {
+            color = android.graphics.Color.argb(150, 140, 135, 125); textSize = 10.dp.toPx(); isAntiAlias = true
+            textAlign = android.graphics.Paint.Align.RIGHT
+        }
+        for (v in 1..5) {
+            drawLine(grid, Offset(left, y(v.toDouble())), Offset(left + w, y(v.toDouble())), 0.6.dp.toPx())
+            drawContext.canvas.nativeCanvas.drawText("$v", size.width, y(v.toDouble()) + 3.5.dp.toPx(), label)
+        }
         summary.classAverage?.let {
-            drawLine(K.pencil, Offset(left, y(it)), Offset(size.width, y(it)), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
+            drawLine(K.pencil, Offset(left, y(it)), Offset(left + w, y(it)), 1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 4.dp.toPx())))
         }
         clipRect(right = left + w * drawn + 1) {
             val p = Path()

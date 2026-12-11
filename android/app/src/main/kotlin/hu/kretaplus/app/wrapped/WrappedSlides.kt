@@ -119,7 +119,7 @@ fun SlideView(s: WrappedSlide, r: WrappedReport, p: SlidePalette) {
         }
         Spacer(Modifier.weight(1f))
         if (s.kind != WrappedSlideKind.Summary) Punchline(s.punchline, p)
-        Footnotes(s.footnotes, p)
+        if (s.kind != WrappedSlideKind.Summary) Footnotes(s.footnotes, p)
     }
 }
 
@@ -280,9 +280,9 @@ private fun Streak(s: WrappedSlide, r: WrappedReport, p: SlidePalette) {
     Lines(s.lines, p, 32)
     Spacer(Modifier.height(16.dp))
     val n = min(r.longestFiveStreak, 24)
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        (0 until n).chunked(8).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        (0 until n).chunked(7).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 row.forEach { i ->
                     val a = appear(700 + i * 70)
                     Box(Modifier.graphicsLayer { alpha = a.coerceIn(0f, 1f); scaleX = a; scaleY = a }) {

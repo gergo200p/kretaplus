@@ -10,8 +10,6 @@ import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.ui.graphics.toArgb
-import hu.kretaplus.app.design.K
 import hu.kretaplus.app.ui.KretaPlusRoot
 
 /**
@@ -25,8 +23,9 @@ class MainActivity : FragmentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.dark(K.ink.toArgb()),
-            navigationBarStyle = SystemBarStyle.dark(K.inkRaised.toArgb()),
+            // Transparent bars: screens paint behind them (the Wrapped slides go edge to edge).
+            statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
         )
         super.onCreate(savedInstanceState)
         if (model.phase == AppModel.Phase.Loading) model.bootstrap()
