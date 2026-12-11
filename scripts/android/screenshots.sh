@@ -51,18 +51,27 @@ shot 14-lock --ez demo true --es demoNow $NOW --ez lockPreview true
 shot w20-wrapped-semester --ez demo true --es demoNow $NOW --es wrapped semester --ei wrappedSlide 0
 
 # Home-screen widgets: the app asks the launcher to pin each one; tap "Add to home screen".
-tap_text() { # case-insensitive text of a button on screen
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  local b; b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -i "text=\"$1" | grep -o 'bounds="[^"]*"' | head -1 | tr -dc '0-9,[]' | tr '[]' '  ')
-  [ -n "$b" ] || { echo "no '$1' button"; return 1; }
-  set -- $(echo $b | tr ',' ' ')
-  adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+tap_text() { # tap the first on-screen element whose text starts with one of the given words (case-insensitive)
+  for attempt in 1 2 3 4 5 6; do
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    for want in "$@"; do
+      local b; b=$(adb shell cat /sdcard/ui.xml 2>/dev/null | tr '>' '\n' | grep -i "text=\"$want" | grep -o 'bounds="[^"]*"' | head -1 | tr -dc '0-9,[]' | tr '[]' '  ')
+      if [ -n "$b" ]; then
+        set -- $(echo $b | tr ',' ' ')
+        adb shell input tap $(( ($1 + $3) / 2 )) $(( ($2 + $4) / 2 ))
+        echo "tapped '$want'"
+        return 0
+      fi
+    done
+    sleep 2
+  done
+  echo "no pin dialog button found"; return 1
 }
 for w in homework nexttest today; do
   adb shell am start -W -n $ACT --ez uitest true --ez demo true --es demoNow $NOW --es pinWidget $w >/dev/null
-  sleep 3
-  tap_text "add to home screen" || tap_text "add automatically" || tap_text "add" || true
   sleep 2
+  tap_text "add to home screen" "add automatically" "add" || true
+  sleep 3
 done
 adb shell input keyevent KEYCODE_HOME
 sleep 5
